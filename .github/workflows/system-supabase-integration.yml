@@ -48,7 +48,8 @@ jobs:
           supabase functions serve --env-file supabase/.env.integration > /tmp/system-edge-functions.log 2>&1 &
           echo $! > /tmp/system-edge-functions.pid
           for attempt in $(seq 1 30); do
-            if grep -q "Serving functions" /tmp/system-edge-functions.log; then
+            code="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 2 -X POST http://127.0.0.1:54321/functions/v1/system-api || true)"
+            if [ "$code" != "000" ]; then
               exit 0
             fi
             if ! kill -0 "$(cat /tmp/system-edge-functions.pid)" 2>/dev/null; then
