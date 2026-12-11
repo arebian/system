@@ -128,12 +128,14 @@ export function isTaskCompatibleWithCapability(task = {}, profile = {}, now = Da
   const domain = normalized(task.metadata?.capability_domain || capabilityDomainForPillar(task.pillar));
   const capability = deriveCapabilityProfile(profile, domain, now);
   const minimumBand = normalizeCapabilityBand(task.metadata?.minimum_capability_band, "BEGINNER");
+  const maximumBand = normalizeCapabilityBand(task.metadata?.maximum_capability_band, "EXPERT");
   const minimumReadiness = clamp(task.metadata?.minimum_readiness_score ?? 0);
   const requiredEquipment = Array.isArray(task.metadata?.equipment_required)
     ? task.metadata.equipment_required.map(normalized)
     : [];
 
   if (capability.rank < (BAND_RANK[minimumBand] || 1)) return false;
+  if (capability.rank > (BAND_RANK[maximumBand] || 5)) return false;
   if (capability.readinessScore < minimumReadiness) return false;
   if (requiredEquipment.length && !requiredEquipment.includes(capability.equipment)) return false;
   return true;
