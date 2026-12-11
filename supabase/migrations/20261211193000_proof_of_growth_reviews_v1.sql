@@ -67,17 +67,16 @@ begin
     'quests_assigned', (
       select count(*) from public.user_quests
       where user_id = v_user and assigned_for between v_week_start and v_week_end
-        and quest_type in ('DAILY','CLASS','STANDARD')
     ),
     'quests_completed', (
       select count(*) from public.user_quests
       where user_id = v_user and assigned_for between v_week_start and v_week_end
-        and status = 'COMPLETED' and quest_type in ('DAILY','CLASS','STANDARD')
+        and status = 'COMPLETED'
     ),
     'quests_failed', (
       select count(*) from public.user_quests
       where user_id = v_user and assigned_for between v_week_start and v_week_end
-        and status = 'FAILED' and quest_type in ('DAILY','CLASS','STANDARD')
+        and status = 'FAILED'
     ),
     'objectives_completed', (
       select count(*) from public.user_quest_objectives
