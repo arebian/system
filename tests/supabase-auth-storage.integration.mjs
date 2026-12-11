@@ -231,6 +231,16 @@ try {
   assert.equal(growthContext.data.week_start, weekStart);
   assert.equal(growthContext.data.week_end, new Date(today.getTime() + 6 * 86400000).toISOString().slice(0, 10));
 
+  const journeyContext = await first.client.rpc("system_journey_phase_context_v1");
+  assert.ifError(journeyContext.error);
+  assert.equal(journeyContext.data.current_phase, "REBUILD");
+  assert.equal(journeyContext.data.next_phase, "DEVELOP");
+  assert.equal(journeyContext.data.eligible, false);
+  assert.ok(journeyContext.data.missing_requirements.length > 0);
+  const blockedPhaseAdvance = await first.client.rpc("system_advance_journey_phase_v1", { p_target_phase: "DEVELOP" });
+  assert.ok(blockedPhaseAdvance.error, "The player cannot skip REBUILD without the required real-world evidence");
+  assert.match(String(blockedPhaseAdvance.error.message || blockedPhaseAdvance.error), /JOURNEY_PHASE_REQUIREMENTS_NOT_MET/);
+
   const growthHistory = await first.client.functions.invoke("system-api", {
     body: { action: "growth_review_history", payload: {} },
   });
@@ -423,6 +433,8 @@ try {
       "experienced E-rank player receives advanced objectives",
       "beginner E-rank player is blocked from advanced objectives",
       "authenticated weekly Proof of Growth evidence context",
+      "server-gated REBUILD to DEVELOP phase progression",
+      "blocked phase advancement without sufficient evidence",
       "authenticated Growth Report history route",
       "players cannot forge canonical mentor reviews",
       "cross-user profile isolation by RLS",
