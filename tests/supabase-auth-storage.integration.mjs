@@ -31,14 +31,32 @@ try {
   const first = await makeUser("one");
   const second = await makeUser("two");
   const identity = { primary: "DISCIPLINE", secondary: ["PHYSICAL", "INTELLECT"] };
+  const experiencedProfileData = {
+    identity,
+    foundationScan: { experience: "EXPERIENCED", activityLevel: "VERY_ACTIVE", equipment: "BODYWEIGHT" },
+    recentCompletionRate: 82,
+    streak: 5,
+    masteryLogs: [{ skill: "LOCAL_QA" }],
+    userSkills: [{ status: "MASTERED" }],
+    capabilityEvidence: { RESILIENCE: [{ result: "LOCAL_QA" }, { result: "LOCAL_QA" }] },
+  };
 
   const initialized = await first.client.rpc("system_initialize_profile", {
     p_name: "LOCAL QA PLAYER", p_age: 25, p_gender: "Prefer not to say",
-    p_class: "MAGE", p_fingerprint: null, p_profile_data: { identity },
+    p_class: "MAGE", p_fingerprint: null, p_profile_data: experiencedProfileData,
   });
   assert.ifError(initialized.error);
   assert.equal(initialized.data.profile.id, first.id);
   assert.deepEqual(initialized.data.profile.profile_data.identity, identity);
+  assert.equal(initialized.data.profile.level, 1, "The experienced and beginner test players start at the same E-rank level");
+
+  const beginnerInitialized = await second.client.rpc("system_initialize_profile", {
+    p_name: "LOCAL QA BEGINNER", p_age: 25, p_gender: "Prefer not to say",
+    p_class: "MAGE", p_fingerprint: null,
+    p_profile_data: { foundationScan: { experience: "NEW", activityLevel: "LOW", equipment: "BODYWEIGHT" } },
+  });
+  assert.ifError(beginnerInitialized.error);
+  assert.equal(beginnerInitialized.data.profile.level, initialized.data.profile.level);
 
   const ownProfile = await first.client.from("profiles").select("id,profile_data").eq("id", first.id).single();
   assert.ifError(ownProfile.error);
@@ -148,9 +166,76 @@ try {
   assert.equal(bootstrapBody.data.profile.id, first.id);
   assert.deepEqual(bootstrapBody.data.profile.profile_data.identity, identity);
 
-  const taskLibrary = await first.client.from("quest_task_library").select("id,pillar").limit(3);
+  const taskLibrary = await first.client.from("quest_task_library")
+    .select("id,pillar,code,min_level,metadata").eq("pillar", "PHYSICAL").eq("active", true);
   assert.ifError(taskLibrary.error);
   assert.ok(Array.isArray(taskLibrary.data), "Authenticated player can read the curated objective library");
+
+  const bandRank = { BEGINNER: 1, NOVICE: 2, INTERMEDIATE: 3, ADVANCED: 4, EXPERT: 5 };
+  const advancedCandidates = taskLibrary.data.filter(task => {
+    const metadata = task.metadata || {};
+    const minimum = bandRank[String(metadata.minimum_capability_band || "BEGINNER").toUpperCase()] || 1;
+    const maximum = bandRank[String(metadata.maximum_capability_band || "EXPERT").toUpperCase()] || 5;
+    const readiness = Number(metadata.minimum_readiness_score || 0);
+    const equipment = Array.isArray(metadata.equipment_required) ? metadata.equipment_required : [];
+    return Number(task.min_level || 1) <= 1 && minimum <= 4 && maximum >= 4
+      && readiness <= 83 && (!equipment.length || equipment.includes("BODYWEIGHT"));
+  });
+  assert.ok(advancedCandidates.length >= 3, "The catalogue must contain at least three physical tasks suitable for an advanced E-rank player");
+  const advancedTaskIds = advancedCandidates.slice(0, 3).map(task => task.id);
+
+  const generateDailyQuests = async player => {
+    const generated = await player.client.functions.invoke("system-api", {
+      body: { action: "generate_daily_quests", payload: {} },
+    });
+    assert.ifError(generated.error);
+    const quest = await player.client.from("user_quests").select("id,category,status")
+      .eq("user_id", player.id).eq("category", "PHYSICAL")
+      .in("status", ["ASSIGNED", "ACCEPTED"])
+      .order("created_at", { ascending: false }).limit(1).maybeSingle();
+    assert.ifError(quest.error);
+    assert.ok(quest.data?.id, "Daily quest generation must provide a physical parent quest");
+    return quest.data.id;
+  };
+
+  const experiencedQuestId = await generateDailyQuests(first);
+  const experiencedProposal = await first.client.functions.invoke("system-api", {
+    body: { action: "propose_quest_objectives", payload: { user_quest_id: experiencedQuestId, task_ids: advancedTaskIds } },
+  });
+  assert.ifError(experiencedProposal.error);
+  assert.equal(experiencedProposal.data.data.status, "PROPOSED");
+  assert.equal(experiencedProposal.data.data.objectives.length, 3);
+  assert.ok(experiencedProposal.data.data.objectives.every(item => item.metadata?.capability_band_at_assignment === "ADVANCED"),
+    "An experienced E-rank player must receive advanced objectives, not beginner objectives");
+
+  const beginnerQuestId = await generateDailyQuests(second);
+  const beginnerProposal = await second.client.functions.invoke("system-api", {
+    body: { action: "propose_quest_objectives", payload: { user_quest_id: beginnerQuestId, task_ids: advancedTaskIds } },
+  });
+  assert.ok(beginnerProposal.error, "A beginner at the same E-rank must not be assigned advanced objectives");
+  assert.match(String(beginnerProposal.error.message || beginnerProposal.error), /TASK_CAPABILITY_REQUIREMENT_NOT_MET/);
+
+  const today = new Date();
+  today.setUTCHours(0, 0, 0, 0);
+  today.setUTCDate(today.getUTCDate() - ((today.getUTCDay() + 6) % 7));
+  const weekStart = today.toISOString().slice(0, 10);
+  const growthContext = await first.client.rpc("system_growth_review_context_v1", { p_week_start: weekStart });
+  assert.ifError(growthContext.error);
+  assert.equal(growthContext.data.week_start, weekStart);
+  assert.equal(growthContext.data.week_end, new Date(today.getTime() + 6 * 86400000).toISOString().slice(0, 10));
+
+  const growthHistory = await first.client.functions.invoke("system-api", {
+    body: { action: "growth_review_history", payload: {} },
+  });
+  assert.ifError(growthHistory.error);
+  assert.ok(Array.isArray(growthHistory.data.data), "Growth review history must be returned as an array");
+
+  const forbiddenGrowthInsert = await first.client.from("player_growth_reviews").insert({
+    user_id: first.id, week_start: weekStart,
+    week_end: new Date(today.getTime() + 6 * 86400000).toISOString().slice(0, 10),
+    self_assessment: {}, evidence_snapshot: {}, mentor_feedback: {},
+  }).select("id");
+  assert.ok(forbiddenGrowthInsert.error, "Players must not write their own canonical mentor reviews");
 
   const crossProfile = await first.client.from("profiles").select("id").eq("id", second.id);
   assert.ifError(crossProfile.error);
@@ -326,7 +411,13 @@ try {
       "authenticated profile initialization",
       "authenticated Edge Function health and user binding",
       "authenticated Edge Function bootstrap and profile hydration",
-      "identity persistence in profile_data",
+      "identity and capability evidence persistence in profile_data",
+      "server-side capability adaptation independent of E-rank",
+      "experienced E-rank player receives advanced objectives",
+      "beginner E-rank player is blocked from advanced objectives",
+      "authenticated weekly Proof of Growth evidence context",
+      "authenticated Growth Report history route",
+      "players cannot forge canonical mentor reviews",
       "cross-user profile isolation by RLS",
       "unauthenticated profile initialization rejected",
       "private proof upload and owner download",
