@@ -77,3 +77,36 @@ test("Equipment and readiness requirements prevent unsuitable task recommendatio
   assert.equal(core.isTaskCompatibleWithCapability(task, experiencedBodyweight, NOW), false);
   assert.equal(core.isTaskCompatibleWithCapability(task, experiencedGym, NOW), true);
 });
+
+
+test("server-derived evidence calibrates every non-physical domain independently of player rank", () => {
+  const profile = {
+    level: 1,
+    capabilityProfiles: {
+      DISCIPLINE: { readiness_score: 74, source: "SERVER_ACTIVITY", confidence: "INFERRED" },
+      LEARNING: { readiness_score: 52, source: "SERVER_ACTIVITY", confidence: "INFERRED" },
+      RESILIENCE: { readiness_score: 34, source: "SERVER_ACTIVITY", confidence: "INFERRED" },
+      SOCIAL: { readiness_score: 90, source: "SERVER_ACTIVITY", confidence: "INFERRED" },
+      INDEPENDENCE: { readiness_score: 68, source: "SERVER_ACTIVITY", confidence: "INFERRED" },
+      CHARACTER: { readiness_score: 20, source: "SERVER_ACTIVITY", confidence: "LOW" },
+    },
+  };
+
+  assert.equal(core.deriveCapabilityProfile(profile, "DISCIPLINE", NOW).band, "ADVANCED");
+  assert.equal(core.deriveCapabilityProfile(profile, "LEARNING", NOW).band, "INTERMEDIATE");
+  assert.equal(core.deriveCapabilityProfile(profile, "RESILIENCE", NOW).band, "NOVICE");
+  assert.equal(core.deriveCapabilityProfile(profile, "SOCIAL", NOW).band, "EXPERT");
+  assert.equal(core.deriveCapabilityProfile(profile, "INDEPENDENCE", NOW).band, "ADVANCED");
+  assert.equal(core.deriveCapabilityProfile(profile, "CHARACTER", NOW).band, "BEGINNER");
+  assert.equal(core.deriveCapabilityProfile(profile, "DISCIPLINE", NOW).source, "SERVER_ACTIVITY");
+});
+
+test("invalid stored capability overrides fall back to evidence instead of forcing BEGINNER", () => {
+  const profile = {
+    level: 1,
+    capabilityProfiles: {
+      DISCIPLINE: { band: "UNRANKED", readiness_score: 72 },
+    },
+  };
+  assert.equal(core.deriveCapabilityProfile(profile, "DISCIPLINE", NOW).band, "ADVANCED");
+});
