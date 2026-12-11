@@ -60,3 +60,27 @@ Recovery is a separate, current check-in. It must never be inferred from the gam
 The migration is staged in source control only. It must not be applied to the live Supabase project until the branch has passed tests and the release is approved.
 
 No existing user XP, cement, level, class, identity, quest history or pillar progress is reset or rewritten.
+
+
+## Proof of Growth and Mentor Protocol
+
+The Growth Report is a new destination within the existing catalogue navigation.
+
+Each week:
+- The server returns aggregate counts from existing quest, objective, learning, skill, performance and journey records.
+- The player submits a short reflection: accomplishments, avoided work, obstacles, improvement and next focus.
+- The firm mentor reviews the reflection alongside the server snapshot.
+- The review stores the reflection, evidence snapshot and bounded mentor feedback as a historical record.
+- Previous reviews remain available for comparison.
+
+Mentor feedback includes:
+- A concise assessment.
+- Evidence-supported strengths.
+- Gaps to address.
+- Up to three practical next-week priorities.
+- A REDUCE / MAINTAIN / INCREASE difficulty recommendation for each priority.
+- Explicit caveats when recorded evidence is incomplete.
+
+The mentor cannot award XP, levels, ranks, attributes, cement or achievements. One review is stored per player/week. AI feedback is advisory; official progression remains server-authoritative.
+
+The review table is owner-readable under RLS. Writes are performed by the authenticated Edge Function using its service role after verifying the requesting user. The live database migration remains staged and is not applied by this branch.
