@@ -4,9 +4,6 @@ on:
   pull_request:
     branches:
       - design/system-navigation-and-pillars
-  push:
-    branches:
-      - "system-v2/**"
 
 permissions:
   contents: read
