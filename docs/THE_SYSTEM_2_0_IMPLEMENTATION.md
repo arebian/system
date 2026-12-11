@@ -98,7 +98,7 @@ Capability is now calibrated per domain using the same server-derived context th
 - Recovery constraints affect today's physical assignment only. They do not lower long-term capability or journey phase eligibility.
 - Client recommendations and server acceptance use the same readiness scores, domain mapping and band thresholds.
 
-Every existing task in the seven-pillar catalogue now carries a capability domain, minimum/maximum capability band and readiness requirement. Player level is not used as a substitute for domain capability. Advanced and expert catalogue work is available at level 1 when the player's evidence supports it.
+Every existing task in the seven-pillar catalogue now carries a capability domain, minimum/maximum capability band and readiness requirement. Player level is not used as a substitute for domain capability. Advanced and expert catalogue work is available at level 1 when the player's evidence supports it. Each of the seven pillars has at least three compatible tasks at every capability band, so a three-objective daily mission does not have to fall back to beginner work for an advanced player.
 
 Additional advanced/expert tasks cover discipline systems, applied learning, resilience practice, communication, value creation and service. They remain gated by capability, readiness and the existing proof-review path.
 
@@ -130,3 +130,8 @@ The phase service uses the player's configured timezone, records every transitio
 - The Supabase integration workflow starts a fresh local stack, applies the full migration history, starts the local Edge Functions and runs authenticated integration tests.
 - Integration coverage compares two level-1 players with different Foundation Scan capability, checks server/client capability context, verifies Growth Report access and rejects premature phase advancement.
 - Production migrations and Edge Function deployment remain a separate, explicitly approved release step.
+
+
+## Local development
+
+The Vite development server is locked to port **5175** with strict-port behavior. Supabase local Auth redirects use the same port.
