@@ -547,6 +547,15 @@ set min_level = 1,
     updated_at = now()
 where pillar in ('DISCIPLINE','INTELLECT','MENTAL','SOCIAL','SPIRITUAL','WEALTH');
 
+-- Normal work remains a useful supporting tier for advanced players, while
+-- the recommendation ranker prefers the three HARD tasks once capability
+-- reaches ADVANCED.
+update public.quest_task_library
+set metadata = metadata || jsonb_build_object('maximum_capability_band','ADVANCED'),
+    updated_at = now()
+where pillar in ('DISCIPLINE','INTELLECT','MENTAL','SOCIAL','SPIRITUAL','WEALTH')
+  and difficulty = 'NORMAL';
+
 -- Advanced and expert work is available at E-rank when domain capability,
 -- readiness and evidence support it. Rank remains a separate progression path.
 insert into public.quest_task_library
@@ -659,4 +668,159 @@ on conflict (code) do update set
   proof_type = excluded.proof_type,
   safety_notes = excluded.safety_notes,
   metadata = coalesce(public.quest_task_library.metadata, '{}'::jsonb) || excluded.metadata,
+  updated_at = now();
+
+
+-- Keep at least three suitable tasks available at every capability tier so a
+-- daily quest can always fill its three objective slots without falling back
+-- to beginner work for an advanced player.
+insert into public.quest_task_library
+  (code,title,objective,pillar,difficulty,duration_minutes,min_level,xp_reward,proof_type,safety_notes,metadata)
+values
+(
+  'DISCIPLINE_TWO_MINUTE_START_BEGINNER',
+  'START WITH TWO MINUTES',
+  'Choose one useful task you have been avoiding. Define the smallest meaningful first action and work on it for two focused minutes. Record what you started and the next step.',
+  'DISCIPLINE','EASY',5,1,10,'NOTE',null,
+  jsonb_build_object('capability_domain','DISCIPLINE','minimum_capability_band','BEGINNER','maximum_capability_band','NOVICE','minimum_readiness_score',0,'progression_type','STARTER_ACTION')
+),
+(
+  'INTELLECT_ONE_CONCEPT_BEGINNER',
+  'LEARN ONE SMALL CONCEPT',
+  'Choose one unfamiliar but useful concept. Read a short explanation, write the idea in your own words and give one example of where it applies.',
+  'INTELLECT','EASY',10,1,10,'NOTE',null,
+  jsonb_build_object('capability_domain','LEARNING','minimum_capability_band','BEGINNER','maximum_capability_band','NOVICE','minimum_readiness_score',0,'progression_type','FOUNDATION_LEARNING')
+),
+(
+  'INTELLECT_ACTIVE_RECALL_BEGINNER',
+  'RECALL THREE KEY POINTS',
+  'Read or watch one short learning resource. Close it and write three important points from memory, then reopen it and correct anything you missed.',
+  'INTELLECT','EASY',10,1,10,'NOTE',null,
+  jsonb_build_object('capability_domain','LEARNING','minimum_capability_band','BEGINNER','maximum_capability_band','NOVICE','minimum_readiness_score',0,'progression_type','ACTIVE_RECALL')
+),
+(
+  'SOCIAL_THOUGHTFUL_CHECK_IN_BEGINNER',
+  'MAKE A THOUGHTFUL CONNECTION',
+  'Reach out to one person with a genuine check-in or specific appreciation. Give them room to respond and record what you did, without sharing private details.',
+  'SOCIAL','EASY',5,1,10,'NOTE',
+  'Respect the other person's time, privacy and boundaries.',
+  jsonb_build_object('capability_domain','SOCIAL','minimum_capability_band','BEGINNER','maximum_capability_band','NOVICE','minimum_readiness_score',0,'progression_type','CONNECTION')
+),
+(
+  'WEALTH_TRACK_ONE_TRANSACTION_BEGINNER',
+  'RECORD ONE MONEY MOVEMENT',
+  'Record one real income or expense item, assign it a clear category and write one sentence about what it tells you. Do not make a purchase or investment for this task.',
+  'WEALTH','EASY',5,1,10,'METRIC',null,
+  jsonb_build_object('capability_domain','INDEPENDENCE','minimum_capability_band','BEGINNER','maximum_capability_band','NOVICE','minimum_readiness_score',0,'progression_type','BASIC_AWARENESS')
+),
+(
+  'MENTAL_FOCUS_BLOCK_NORMAL',
+  'COMPLETE A FOCUSED WORK BLOCK',
+  'Choose one useful task, remove one predictable distraction and work on it for 15 minutes. Record the planned outcome, what you completed and what interrupted your focus.',
+  'MENTAL','NORMAL',20,1,18,'METRIC',null,
+  jsonb_build_object('capability_domain','RESILIENCE','minimum_capability_band','NOVICE','maximum_capability_band','ADVANCED','minimum_readiness_score',32,'progression_type','FOCUS_PRACTICE')
+),
+(
+  'DISCIPLINE_PRIORITY_REDESIGN_ADVANCED',
+  'REDESIGN YOUR PRIORITIES',
+  'List the five most important commitments in your current week. Compare importance, urgency and available time, remove or renegotiate one low-value commitment where appropriate, then schedule the highest-value action.',
+  'DISCIPLINE','HARD',35,1,30,'METRIC',
+  'Do not abandon essential responsibilities. Communicate changes to people affected.',
+  jsonb_build_object('capability_domain','DISCIPLINE','minimum_capability_band','ADVANCED','maximum_capability_band','EXPERT','minimum_readiness_score',68,'progression_type','PRIORITY_DESIGN')
+),
+(
+  'DISCIPLINE_DISRUPTION_PLAN_ADVANCED',
+  'BUILD A DISRUPTION PLAN',
+  'Choose one important routine that is often interrupted. Identify its most likely disruption, define a smaller fallback version and decide exactly when to resume the full routine. Test the fallback once and record the result.',
+  'DISCIPLINE','HARD',30,1,30,'METRIC',null,
+  jsonb_build_object('capability_domain','DISCIPLINE','minimum_capability_band','ADVANCED','maximum_capability_band','EXPERT','minimum_readiness_score',68,'progression_type','CONTINGENCY_DESIGN')
+),
+(
+  'INTELLECT_CONCEPT_COMPARISON_ADVANCED',
+  'COMPARE TWO MODELS',
+  'Choose two credible explanations or models for the same problem. Compare their assumptions, strengths and limitations, then decide which is more useful for one real application and explain why.',
+  'INTELLECT','HARD',35,1,30,'METRIC',
+  'Use credible sources and distinguish evidence from personal preference.',
+  jsonb_build_object('capability_domain','LEARNING','minimum_capability_band','ADVANCED','maximum_capability_band','EXPERT','minimum_readiness_score',68,'progression_type','CRITICAL_COMPARISON')
+),
+(
+  'INTELLECT_TEACH_BACK_ADVANCED',
+  'TEACH BACK WHAT YOU LEARNED',
+  'Explain one useful concept to another person or create a short teaching note. Use an original example, invite one question and correct any gap exposed by the explanation.',
+  'INTELLECT','HARD',30,1,30,'METRIC',null,
+  jsonb_build_object('capability_domain','LEARNING','minimum_capability_band','ADVANCED','maximum_capability_band','EXPERT','minimum_readiness_score',68,'progression_type','TEACH_BACK')
+),
+(
+  'MENTAL_ADAPTIVE_PLANNING_ADVANCED',
+  'PLAN FOR THE OBSTACLE',
+  'Choose one safe, meaningful task. Identify the most likely obstacle, write an if-then response and a realistic fallback, then complete the task or run the fallback. Record which plan worked.',
+  'MENTAL','HARD',30,1,30,'METRIC',
+  'Choose a proportionate challenge and avoid unsafe or extreme situations.',
+  jsonb_build_object('capability_domain','RESILIENCE','minimum_capability_band','ADVANCED','maximum_capability_band','EXPERT','minimum_readiness_score',68,'progression_type','ADAPTIVE_PLANNING')
+),
+(
+  'MENTAL_ATTENTION_CONTROL_ADVANCED',
+  'DESIGN YOUR ATTENTION ENVIRONMENT',
+  'Identify the three most common distractions during one important activity. Change the environment to reduce them, complete a 30-minute focused block and record the difference.',
+  'MENTAL','HARD',35,1,30,'METRIC',null,
+  jsonb_build_object('capability_domain','RESILIENCE','minimum_capability_band','ADVANCED','maximum_capability_band','EXPERT','minimum_readiness_score',68,'progression_type','ATTENTION_CONTROL')
+),
+(
+  'SOCIAL_ACTIVE_LISTENING_ADVANCED',
+  'PRACTISE STRUCTURED LISTENING',
+  'Have a respectful conversation in which you ask open questions, summarize the other person's point before responding and check that you understood correctly. Record what changed in your understanding.',
+  'SOCIAL','HARD',30,1,30,'NOTE',
+  'Respect consent and do not pressure anyone to discuss a private subject.',
+  jsonb_build_object('capability_domain','SOCIAL','minimum_capability_band','ADVANCED','maximum_capability_band','EXPERT','minimum_readiness_score',68,'progression_type','ACTIVE_LISTENING')
+),
+(
+  'SOCIAL_COLLABORATION_PLAN_ADVANCED',
+  'ALIGN A SHARED ACTION',
+  'Work with another person on a small shared outcome. Agree on the result, each person's responsibility, a check-in point and how you will handle a change. Record the agreed plan and outcome.',
+  'SOCIAL','HARD',35,1,30,'METRIC',
+  'Make responsibilities voluntary, clear and appropriate to each person's role.',
+  jsonb_build_object('capability_domain','SOCIAL','minimum_capability_band','ADVANCED','maximum_capability_band','EXPERT','minimum_readiness_score',68,'progression_type','COLLABORATION')
+),
+(
+  'WEALTH_COST_STRUCTURE_ADVANCED',
+  'AUDIT A REAL COST STRUCTURE',
+  'Choose one small product, service or personal project. List its direct costs, time inputs and delivery steps, then identify one realistic improvement that protects quality. Record the numbers and the proposed test.',
+  'WEALTH','HARD',35,1,30,'METRIC',
+  'Use actual figures where available. Do not borrow or spend money to complete this task.',
+  jsonb_build_object('capability_domain','INDEPENDENCE','minimum_capability_band','ADVANCED','maximum_capability_band','EXPERT','minimum_readiness_score',68,'progression_type','COST_ANALYSIS')
+),
+(
+  'WEALTH_CUSTOMER_FEEDBACK_ADVANCED',
+  'TURN FEEDBACK INTO AN IMPROVEMENT',
+  'Collect specific feedback from one relevant customer or user of a product or service you provide. Separate the observation from your assumption, choose one improvement and define how you will measure its effect.',
+  'WEALTH','HARD',35,1,30,'METRIC',
+  'Ask permission before collecting or recording feedback. Do not disclose private customer information.',
+  jsonb_build_object('capability_domain','INDEPENDENCE','minimum_capability_band','ADVANCED','maximum_capability_band','EXPERT','minimum_readiness_score',68,'progression_type','CUSTOMER_FEEDBACK')
+),
+(
+  'SPIRITUAL_SERVICE_REVIEW_ADVANCED',
+  'REVIEW THE IMPACT OF SERVICE',
+  'Complete one practical act of service with appropriate permission. Ask what was useful, reflect on the actual impact and identify one improvement for the next time.',
+  'SPIRITUAL','HARD',30,1,30,'NOTE',
+  'Respect consent, privacy and the needs of the people involved.',
+  jsonb_build_object('capability_domain','CHARACTER','minimum_capability_band','ADVANCED','maximum_capability_band','EXPERT','minimum_readiness_score',68,'progression_type','SERVICE_REVIEW')
+),
+(
+  'SPIRITUAL_INTEGRITY_CHECK_ADVANCED',
+  'CHECK ALIGNMENT BETWEEN WORDS AND ACTIONS',
+  'Choose one commitment or value that matters to you. Compare what you said you would do with what you actually did, acknowledge any gap without excuses and make one concrete correction.',
+  'SPIRITUAL','HARD',30,1,30,'NOTE',null,
+  jsonb_build_object('capability_domain','CHARACTER','minimum_capability_band','ADVANCED','maximum_capability_band','EXPERT','minimum_readiness_score',68,'progression_type','INTEGRITY_REVIEW')
+)
+on conflict (code) do update set
+  title = excluded.title,
+  objective = excluded.objective,
+  pillar = excluded.pillar,
+  difficulty = excluded.difficulty,
+  duration_minutes = excluded.duration_minutes,
+  min_level = excluded.min_level,
+  xp_reward = excluded.xp_reward,
+  proof_type = excluded.proof_type,
+  safety_notes = excluded.safety_notes,
+  metadata = coalesce(quest_task_library.metadata, '{}'::jsonb) || excluded.metadata,
   updated_at = now();
