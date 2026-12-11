@@ -703,7 +703,7 @@ values
   'MAKE A THOUGHTFUL CONNECTION',
   'Reach out to one person with a genuine check-in or specific appreciation. Give them room to respond and record what you did, without sharing private details.',
   'SOCIAL','EASY',5,1,10,'NOTE',
-  'Respect the other person's time, privacy and boundaries.',
+  'Respect their time, privacy and boundaries.',
   jsonb_build_object('capability_domain','SOCIAL','minimum_capability_band','BEGINNER','maximum_capability_band','NOVICE','minimum_readiness_score',0,'progression_type','CONNECTION')
 ),
 (
@@ -768,7 +768,7 @@ values
 (
   'SOCIAL_ACTIVE_LISTENING_ADVANCED',
   'PRACTISE STRUCTURED LISTENING',
-  'Have a respectful conversation in which you ask open questions, summarize the other person's point before responding and check that you understood correctly. Record what changed in your understanding.',
+  'Have a respectful conversation in which you ask open questions, summarize the point they made before responding and check that you understood correctly. Record what changed in your understanding.',
   'SOCIAL','HARD',30,1,30,'NOTE',
   'Respect consent and do not pressure anyone to discuss a private subject.',
   jsonb_build_object('capability_domain','SOCIAL','minimum_capability_band','ADVANCED','maximum_capability_band','EXPERT','minimum_readiness_score',68,'progression_type','ACTIVE_LISTENING')
@@ -776,9 +776,9 @@ values
 (
   'SOCIAL_COLLABORATION_PLAN_ADVANCED',
   'ALIGN A SHARED ACTION',
-  'Work with another person on a small shared outcome. Agree on the result, each person's responsibility, a check-in point and how you will handle a change. Record the agreed plan and outcome.',
+  'Work with another person on a small shared outcome. Agree on the result, the responsibility of each participant, a check-in point and how you will handle a change. Record the agreed plan and outcome.',
   'SOCIAL','HARD',35,1,30,'METRIC',
-  'Make responsibilities voluntary, clear and appropriate to each person's role.',
+  'Make responsibilities voluntary, clear and appropriate to the role of each participant.',
   jsonb_build_object('capability_domain','SOCIAL','minimum_capability_band','ADVANCED','maximum_capability_band','EXPERT','minimum_readiness_score',68,'progression_type','COLLABORATION')
 ),
 (
