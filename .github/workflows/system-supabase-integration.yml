@@ -11,6 +11,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: system-supabase-integration-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   supabase-integration:
     runs-on: ubuntu-latest
@@ -34,9 +38,7 @@ jobs:
           version: latest
 
       - name: Start local Supabase and apply all migrations
-        run: |
-          supabase start
-          supabase db reset
+        run: supabase start
 
       - name: Start local Edge Functions
         shell: bash
