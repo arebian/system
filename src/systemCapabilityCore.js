@@ -85,8 +85,9 @@ export function deriveCapabilityProfile(profile = {}, domain = "PHYSICAL", now =
   const stored = profile.capabilityProfiles?.[key] || profile.capabilities?.[key] || null;
   const inferred = inferredReadiness(profile, key, now);
   const storedScore = stored?.readiness_score ?? stored?.readinessScore;
-  const readinessScore = storedScore == null ? inferred.score : clamp(storedScore);
-  const explicitBand = stored?.band || stored?.capability_band;
+  const readinessScore = Math.round(storedScore == null ? inferred.score : clamp(storedScore));
+  const candidateBand = stored?.band || stored?.capability_band;
+  const explicitBand = CAPABILITY_BANDS.includes(normalized(candidateBand)) ? normalized(candidateBand) : null;
   const physicalExperience = normalized(profile.foundationScan?.experience);
   const inferredBand = key === "PHYSICAL"
     ? (EXPERIENCE_BAND[physicalExperience] || "BEGINNER")
