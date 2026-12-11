@@ -824,3 +824,28 @@ on conflict (code) do update set
   safety_notes = excluded.safety_notes,
   metadata = coalesce(quest_task_library.metadata, '{}'::jsonb) || excluded.metadata,
   updated_at = now();
+
+
+insert into public.quest_task_library
+  (code,title,objective,pillar,difficulty,duration_minutes,min_level,xp_reward,proof_type,safety_notes,metadata)
+values
+(
+  'PHYSICAL_MOVEMENT_CONTROL_ADVANCED',
+  'MOVEMENT CONTROL SESSION',
+  'Select three familiar movements from your established programme. Include a unilateral movement only if you already perform it safely. Complete 3 controlled sets of 6–8 repetitions at a moderate load, record the work and note one technique improvement. Do not test maximum strength.',
+  'PHYSICAL','HARD',30,1,30,'METRIC',
+  'Use only familiar movements and loads. Stop if you experience pain, dizziness or unusual symptoms; do not train to failure.',
+  jsonb_build_object('capability_domain','PHYSICAL','minimum_capability_band','ADVANCED','maximum_capability_band','EXPERT','minimum_readiness_score',68,'equipment_required',jsonb_build_array('BODYWEIGHT','HOME','GYM'),'progression_type','MOVEMENT_CONTROL')
+)
+on conflict (code) do update set
+  title = excluded.title,
+  objective = excluded.objective,
+  pillar = excluded.pillar,
+  difficulty = excluded.difficulty,
+  duration_minutes = excluded.duration_minutes,
+  min_level = excluded.min_level,
+  xp_reward = excluded.xp_reward,
+  proof_type = excluded.proof_type,
+  safety_notes = excluded.safety_notes,
+  metadata = coalesce(quest_task_library.metadata, '{}'::jsonb) || excluded.metadata,
+  updated_at = now();
