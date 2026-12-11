@@ -64,7 +64,7 @@ jobs:
       - name: Wait for local Supabase Auth
         shell: bash
         run: |
-          eval "$(supabase status --env --output-format text)"
+          eval "$(supabase status -o env)"
           ready=false
           for attempt in $(seq 1 30); do
             if curl -fsS -H "apikey: $ANON_KEY" "$API_URL/auth/v1/settings" > /dev/null; then
@@ -81,7 +81,7 @@ jobs:
       - name: Run authenticated Supabase integration tests
         shell: bash
         run: |
-          eval "$(supabase status --env --output-format text)"
+          eval "$(supabase status -o env)"
           export SUPABASE_URL="$API_URL"
           export SUPABASE_ANON_KEY="$ANON_KEY"
           export SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY"
