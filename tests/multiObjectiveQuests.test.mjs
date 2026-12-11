@@ -190,10 +190,10 @@ test("adaptive objective recommendations respect identity, balance, recency and 
     { id: "s1", title: "Connect", pillar: "SOCIAL", difficulty: "NORMAL", duration_minutes: 5, proof_type: "HONOR" },
   ];
   const identity = { primary: "WEALTH", secondary: ["SOCIAL", "MENTAL"] };
-  const hard = recommendQuestObjectives(tasks, identity, { level: 8, recentCompletionRate: 92 }, 3);
+  const hard = recommendQuestObjectives(tasks, identity, { level: 8, recentCompletionRate: 92, capabilityProfiles: { INDEPENDENCE: { band: "ADVANCED", readiness_score: 80 } } }, 3);
   assert.equal(hard.length, 3);
   assert.deepEqual(new Set(hard.map(row => row.pillar)), new Set(["PHYSICAL", "INTELLECT", "WEALTH"]));
-  assert.ok(hard.some(row => row.difficulty === "HARD"), "high completion rate and level should adapt toward harder tasks");
+  assert.ok(hard.some(row => row.difficulty === "HARD"), "advanced domain capability should adapt toward harder tasks independently of rank");
   const easy = recommendQuestObjectives(tasks, identity, { level: 2, recentCompletionRate: 30 }, 3);
   assert.ok(easy.every(row => row.difficulty === "EASY" || row.difficulty === "NORMAL"));
   const recent = [{ title: "Move", date: new Date().toISOString() }];
