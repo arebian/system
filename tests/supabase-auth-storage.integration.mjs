@@ -38,7 +38,13 @@ try {
     streak: 5,
     masteryLogs: [{ skill: "LOCAL_QA" }],
     userSkills: [{ status: "MASTERED" }],
-    capabilityEvidence: { RESILIENCE: [{ result: "LOCAL_QA" }, { result: "LOCAL_QA" }] },
+    capabilityEvidence: { RESILIENCE: Array.from({ length: 12 }, () => ({ result: "FAKE_EVIDENCE" })) },
+    capabilityProfiles: {
+      PHYSICAL: { band: "EXPERT", readiness_score: 100 },
+      DISCIPLINE: { band: "EXPERT", readiness_score: 100 },
+    },
+    capabilities: { LEARNING: { band: "EXPERT", readiness_score: 100 } },
+    completionRate: 100,
   };
 
   const initialized = await first.client.rpc("system_initialize_profile", {
@@ -48,6 +54,10 @@ try {
   assert.ifError(initialized.error);
   assert.equal(initialized.data.profile.id, first.id);
   assert.deepEqual(initialized.data.profile.profile_data.identity, identity);
+  for (const key of ["capabilityProfiles", "capabilities", "capabilityEvidence", "recentCompletionRate", "completionRate", "masteryLogs", "userSkills"]) {
+    assert.equal(initialized.data.profile.profile_data[key], undefined,
+      "Authenticated profile initialization must not accept client-supplied capability data: " + key);
+  }
   assert.equal(initialized.data.profile.level, 1, "The experienced and beginner test players start at the same E-rank level");
 
   const beginnerInitialized = await second.client.rpc("system_initialize_profile", {
@@ -169,7 +179,13 @@ try {
     "Bootstrap must return the same Foundation Scan readiness used by server assignment");
   assert.equal(bootstrapBody.data.capabilityProfiles.PHYSICAL.equipment, "BODYWEIGHT");
   assert.equal(bootstrapBody.data.capabilityProfiles.PHYSICAL.band, null,
-    "Inferred capability must remain distinct from an explicit capability override");
+    "Capability bands must be inferred from server evidence, not profile payload overrides");
+  assert.equal(bootstrapBody.data.capabilityProfiles.DISCIPLINE.readiness_score, 23,
+    "Fake client completion rates must not inflate discipline readiness");
+  assert.equal(bootstrapBody.data.capabilityProfiles.LEARNING.readiness_score, 25,
+    "Fake client skill logs must not inflate learning readiness");
+  assert.equal(bootstrapBody.data.capabilityProfiles.RESILIENCE.readiness_score, 20,
+    "Fake client evidence arrays must not inflate resilience readiness");
   assert.ok(bootstrapBody.data.capabilityProfiles.DISCIPLINE.readiness_score >= 0,
     "Bootstrap must expose server-derived discipline capability");
 
