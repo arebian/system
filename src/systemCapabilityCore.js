@@ -112,7 +112,7 @@ export function deriveCapabilityProfile(profile = {}, domain = "PHYSICAL", now =
     baseBand,
     rank: effectiveRank,
     readinessScore,
-    source: explicitBand ? "PLAYER_CAPABILITY_PROFILE" : inferred.source,
+    source: stored?.source || (explicitBand ? "PLAYER_CAPABILITY_PROFILE" : inferred.source),
     confidence: stored?.confidence || inferred.confidence,
     recoveryConstrained,
     recoveryStatus: recoveryStatus || "NOT_REPORTED",
