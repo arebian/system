@@ -2,61 +2,6 @@
 -- Additive catalogue metadata and server-side validation. Player rank remains
 -- an account progression value and is not used as a proxy for exercise ability.
 
-create or replace function system_private.player_capability_band(
-  p_profile_data jsonb,
-  p_domain text
-)
-returns text
-language plpgsql
-immutable
-set search_path = ''
-as $function$
-declare
-  v_domain text := upper(coalesce(p_domain, ''));
-  v_band text;
-  v_experience text;
-  v_recovery text;
-begin
-  v_band := upper(coalesce(
-    nullif(p_profile_data #>> array['capabilityProfiles', v_domain, 'band'], ''),
-    nullif(p_profile_data #>> array['capabilities', v_domain, 'band'], '')
-  ));
-
-  if coalesce(v_band, '') not in ('BEGINNER','NOVICE','INTERMEDIATE','ADVANCED','EXPERT') then
-    if v_domain = 'PHYSICAL' then
-      v_experience := upper(coalesce(p_profile_data #>> '{foundationScan,experience}', 'NEW'));
-      v_band := case v_experience
-        when 'NEW' then 'BEGINNER'
-        when 'RETURNING' then 'NOVICE'
-        when 'REGULAR' then 'INTERMEDIATE'
-        when 'EXPERIENCED' then 'ADVANCED'
-        else 'BEGINNER'
-      end;
-    else
-      v_band := 'BEGINNER';
-    end if;
-  end if;
-
-  -- A current recovery check-in can lower today's physical prescription by
-  -- one band; the persistent capability record itself is not downgraded.
-  v_recovery := upper(coalesce(
-    nullif(p_profile_data #>> array['capabilityProfiles', v_domain, 'recovery_status'], ''),
-    nullif(p_profile_data->>'recoveryStatus', '')
-  ));
-  if v_domain = 'PHYSICAL' and v_recovery in ('LOW','POOR','NEEDS_REST') then
-    v_band := case v_band
-      when 'EXPERT' then 'ADVANCED'
-      when 'ADVANCED' then 'INTERMEDIATE'
-      when 'INTERMEDIATE' then 'NOVICE'
-      when 'NOVICE' then 'BEGINNER'
-      else 'BEGINNER'
-    end;
-  end if;
-
-  return v_band;
-end;
-$function$;
-
 create or replace function system_private.player_capability_readiness(
   p_profile_data jsonb,
   p_domain text
@@ -68,19 +13,21 @@ set search_path = ''
 as $function$
 declare
   v_domain text := upper(coalesce(p_domain, ''));
-  v_score integer;
+  v_raw_score text;
+  v_score numeric;
   v_experience text;
   v_activity text;
+  v_completion numeric;
+  v_streak numeric;
+  v_records integer := 0;
+  v_mastered integer := 0;
 begin
-  v_score := nullif(
-    coalesce(
-      p_profile_data #>> array['capabilityProfiles', v_domain, 'readiness_score'],
-      p_profile_data #>> array['capabilities', v_domain, 'readiness_score']
-    ), ''
-  )::integer;
-
-  if v_score is not null then
-    return greatest(0, least(100, v_score));
+  v_raw_score := coalesce(
+    p_profile_data #>> array['capabilityProfiles', v_domain, 'readiness_score'],
+    p_profile_data #>> array['capabilities', v_domain, 'readiness_score']
+  );
+  if coalesce(v_raw_score, '') ~ '^-?[0-9]+(\.[0-9]+)?$' then
+    return greatest(0, least(100, round(v_raw_score::numeric)::integer));
   end if;
 
   if v_domain = 'PHYSICAL' then
@@ -101,9 +48,91 @@ begin
         else 0
       end)
     );
+  elsif v_domain = 'DISCIPLINE' then
+    v_raw_score := coalesce(p_profile_data->>'recentCompletionRate', p_profile_data->>'completionRate', '');
+    v_completion := case when v_raw_score ~ '^-?[0-9]+(\.[0-9]+)?$' then v_raw_score::numeric else 25 end;
+    v_raw_score := coalesce(p_profile_data->>'streak', '');
+    v_streak := case when v_raw_score ~ '^-?[0-9]+(\.[0-9]+)?$' then v_raw_score::numeric else 0 end;
+    v_score := greatest(0, least(100, v_completion * 0.9 + greatest(0, least(10, v_streak))));
+    return round(v_score)::integer;
+  elsif v_domain = 'LEARNING' then
+    v_records := case when jsonb_typeof(p_profile_data->'masteryLogs') = 'array'
+      then jsonb_array_length(p_profile_data->'masteryLogs') else 0 end;
+    select count(*)::integer into v_mastered
+    from jsonb_array_elements(
+      case when jsonb_typeof(p_profile_data->'userSkills') = 'array'
+        then p_profile_data->'userSkills' else '[]'::jsonb end
+    ) as skill
+    where upper(coalesce(skill->>'status', '')) = 'MASTERED';
+    return least(100, 25 + least(35, v_records * 5) + least(40, v_mastered * 10));
+  else
+    v_records := case when jsonb_typeof(p_profile_data #> array['capabilityEvidence', v_domain]) = 'array'
+      then jsonb_array_length(p_profile_data #> array['capabilityEvidence', v_domain]) else 0 end;
+    return least(100, 20 + least(60, v_records * 8));
+  end if;
+end;
+$function$;
+
+create or replace function system_private.player_capability_band(
+  p_profile_data jsonb,
+  p_domain text
+)
+returns text
+language plpgsql
+immutable
+set search_path = ''
+as $function$
+declare
+  v_domain text := upper(coalesce(p_domain, ''));
+  v_band text;
+  v_experience text;
+  v_recovery text;
+  v_score integer;
+begin
+  v_band := upper(coalesce(
+    nullif(p_profile_data #>> array['capabilityProfiles', v_domain, 'band'], ''),
+    nullif(p_profile_data #>> array['capabilities', v_domain, 'band'], '')
+  ));
+
+  if coalesce(v_band, '') not in ('BEGINNER','NOVICE','INTERMEDIATE','ADVANCED','EXPERT') then
+    if v_domain = 'PHYSICAL' then
+      v_experience := upper(coalesce(p_profile_data #>> '{foundationScan,experience}', 'NEW'));
+      v_band := case v_experience
+        when 'NEW' then 'BEGINNER'
+        when 'RETURNING' then 'NOVICE'
+        when 'REGULAR' then 'INTERMEDIATE'
+        when 'EXPERIENCED' then 'ADVANCED'
+        else 'BEGINNER'
+      end;
+    else
+      v_score := system_private.player_capability_readiness(p_profile_data, v_domain);
+      v_band := case
+        when v_score >= 85 then 'EXPERT'
+        when v_score >= 68 then 'ADVANCED'
+        when v_score >= 48 then 'INTERMEDIATE'
+        when v_score >= 32 then 'NOVICE'
+        else 'BEGINNER'
+      end;
+    end if;
   end if;
 
-  return 20;
+  -- A current recovery check-in can lower today's physical prescription by
+  -- one band; the persistent capability record itself is not downgraded.
+  v_recovery := upper(coalesce(
+    nullif(p_profile_data #>> array['capabilityProfiles', v_domain, 'recovery_status'], ''),
+    nullif(p_profile_data->>'recoveryStatus', '')
+  ));
+  if v_domain = 'PHYSICAL' and v_recovery in ('LOW','POOR','NEEDS_REST') then
+    v_band := case v_band
+      when 'EXPERT' then 'ADVANCED'
+      when 'ADVANCED' then 'INTERMEDIATE'
+      when 'INTERMEDIATE' then 'NOVICE'
+      when 'NOVICE' then 'BEGINNER'
+      else 'BEGINNER'
+    end;
+  end if;
+
+  return v_band;
 end;
 $function$;
 
