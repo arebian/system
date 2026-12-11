@@ -1,7 +1,14 @@
+import {
+  capabilityDifficultyTarget,
+  capabilityRecommendationReason,
+  capabilityDomainForPillar,
+  isTaskCompatibleWithCapability,
+} from "./systemCapabilityCore.js";
+
 const PILLARS = ["DISCIPLINE","PHYSICAL","INTELLECT","WEALTH","SOCIAL","MENTAL","SPIRITUAL"];
 const DIFFICULTY_RANK = { EASY: 1, NORMAL: 2, HARD: 3, ELITE: 4 };
 
-export function recommendQuestObjectives(tasks = [], identity = {}, profile = {}, limit = 3, targetPillar = null) {
+export function recommendQuestObjectives(tasks = [], identity = {}, profile = {}, limit = 3, targetPillar = null, now = Date.now()) {
   const primary = String(identity?.primary || "DISCIPLINE").toUpperCase();
   const secondary = Array.isArray(identity?.secondary)
     ? identity.secondary.map(value => String(value).toUpperCase())
@@ -10,54 +17,56 @@ export function recommendQuestObjectives(tasks = [], identity = {}, profile = {}
 
   const log = Array.isArray(profile?.questLog) ? profile.questLog : [];
   const recent = log.filter(item => {
-    const date = new Date(item?.date || item?.verifiedAt || 0).getTime();
-    return Number.isFinite(date) && Date.now() - date <= 7 * 86400000;
+    const date = new Date(item?.date || item?.verifiedAt || item?.completedAt || 0).getTime();
+    return Number.isFinite(date) && now - date <= 7 * 86400000;
   });
-  const completionRate = Number(profile?.recentCompletionRate ?? profile?.completionRate ?? 65);
-  const targetRank = completionRate >= 85 && Number(profile?.level || 1) >= 5
-    ? 3
-    : completionRate < 45
-      ? 1
-      : 2;
 
-  // The API catalog intentionally includes higher-level tasks so the UI can
-  // show the full library. Only recommend tasks the player can currently
-  // accept; the database RPC enforces the same min_level rule.
+  // Player level remains a catalogue/unlock constraint, never a proxy for
+  // physical or domain-specific ability. Capability bands are evaluated per task.
   const playerLevel = Math.max(1, Number(profile?.level) || 1);
   const candidates = (tasks || []).filter(task =>
     task?.id &&
     task?.active !== false &&
     Number(task.min_level || 1) <= playerLevel &&
     ["HONOR","NOTE","TIMER","PHOTO","METRIC"].includes(String(task.proof_type || "HONOR").toUpperCase()) &&
-    DIFFICULTY_RANK[String(task.difficulty).toUpperCase()]
+    DIFFICULTY_RANK[String(task.difficulty).toUpperCase()] &&
+    isTaskCompatibleWithCapability(task, profile, now)
   );
 
+  const targetRankForTask = task => capabilityDifficultyTarget(
+    profile,
+    capabilityDomainForPillar(task?.metadata?.capability_domain || task?.pillar),
+    now,
+  );
   const sortByAdaptiveDifficulty = (a, b) => {
-    const da = Math.abs(DIFFICULTY_RANK[String(a.difficulty).toUpperCase()] - targetRank);
-    const db = Math.abs(DIFFICULTY_RANK[String(b.difficulty).toUpperCase()] - targetRank);
-    return da - db || Number(a.duration_minutes || 0) - Number(b.duration_minutes || 0);
+    const targetA = targetRankForTask(a);
+    const targetB = targetRankForTask(b);
+    const difficultyA = DIFFICULTY_RANK[String(a.difficulty).toUpperCase()];
+    const difficultyB = DIFFICULTY_RANK[String(b.difficulty).toUpperCase()];
+    const distance = Math.abs(difficultyA - targetA) - Math.abs(difficultyB - targetB);
+    return distance || Number(a.duration_minutes || 0) - Number(b.duration_minutes || 0);
   };
   const wasCompletedRecently = task => recent.some(done =>
-    String(done?.name || done?.title || "").toUpperCase() === String(task.title).toUpperCase()
+    String(done?.code || done?.library_code || done?.name || done?.title || "").toUpperCase() ===
+      String(task.code || task.title).toUpperCase()
   );
 
-  // A pillar quest is a focused build: every mission belongs to the same pillar.
-  // The three daily parent quests pass different targetPillar values.
   if (targetPillar) {
     const pillar = String(targetPillar).toUpperCase();
     if (!PILLARS.includes(pillar)) return [];
     const matches = candidates
       .filter(task => String(task.pillar).toUpperCase() === pillar)
-      .sort((a, b) => Number(wasCompletedRecently(a)) - Number(wasCompletedRecently(b)) || sortByAdaptiveDifficulty(a, b));
+      .sort((a, b) =>
+        Number(wasCompletedRecently(a)) - Number(wasCompletedRecently(b)) ||
+        sortByAdaptiveDifficulty(a, b)
+      );
     return matches.slice(0, Math.max(0, limit)).map((task, index) => ({
       ...task,
-      recommendationReason: pillar === primary
-        ? "Aligned with your primary identity pillar."
-        : `Mission ${index + 1} contributes directly to the ${pillar} pillar.`,
+      recommendationReason: capabilityRecommendationReason(task, profile, now) +
+        (pillar === primary ? " Aligned with your primary identity pillar." : ` Mission ${index + 1} contributes to the ${pillar} pillar.`),
     }));
   }
 
-  // Backwards-compatible recommendation mode for older non-pillar quest surfaces.
   const chosen = [];
   const usedPillars = new Set();
   for (const pillar of preferred) {
@@ -65,16 +74,16 @@ export function recommendQuestObjectives(tasks = [], identity = {}, profile = {}
     if (usedPillars.has(pillar)) continue;
     const matches = candidates
       .filter(task => String(task.pillar).toUpperCase() === pillar)
-      .sort(sortByAdaptiveDifficulty);
-    const task = matches.find(item => !wasCompletedRecently(item)) || matches[0];
+      .sort((a, b) =>
+        Number(wasCompletedRecently(a)) - Number(wasCompletedRecently(b)) ||
+        sortByAdaptiveDifficulty(a, b)
+      );
+    const task = matches[0];
     if (!task) continue;
     chosen.push({
       ...task,
-      recommendationReason: pillar === primary
-        ? "Aligned with your primary identity pillar."
-        : pillar === "PHYSICAL" || pillar === "INTELLECT"
-          ? "Maintains the No Zero Day foundation."
-          : "Supports balanced development across your identity pillars.",
+      recommendationReason: capabilityRecommendationReason(task, profile, now) +
+        (pillar === primary ? " Aligned with your primary identity pillar." : " Supports balanced development across your identity pillars."),
     });
     usedPillars.add(pillar);
   }

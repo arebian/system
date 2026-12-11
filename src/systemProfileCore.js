@@ -249,6 +249,16 @@ export function normalizeProfile(profile) {
     // attributes, timers or quest outcomes.
     foundationScan,
 
+    capabilityProfiles:
+      profile?.capabilityProfiles && typeof profile.capabilityProfiles === "object" && !Array.isArray(profile.capabilityProfiles)
+        ? profile.capabilityProfiles
+        : {},
+
+    recoveryStatus:
+      ["READY", "NORMAL", "LOW", "POOR", "NEEDS_REST"].includes(String(profile?.recoveryStatus || "").toUpperCase())
+        ? String(profile.recoveryStatus).toUpperCase()
+        : "",
+
     archiveFallback:
       profile?.archiveFallback &&
       typeof profile.archiveFallback ===

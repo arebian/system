@@ -44,6 +44,14 @@ test("multi-objective quests enforce proposals, replacement, timer proof, review
       values('${user}', '${libraryId}', current_date,'DAILY','NO ZERO DAY','Complete all three focused objectives.','DISCIPLINE',50,'ASSIGNED') returning id`)).rows[0].id;
   }
 
+  // The DISCIPLINE_FOCUS_BLOCK task now requires NOVICE capability. Give
+  // this fixture a small, server-recorded completion history instead of
+  // treating player level or streak alone as capability evidence.
+  const parentLibraryId = (await db.query("select quest_id from public.user_quests where id=$1", [questId])).rows[0].quest_id;
+  await db.query(`insert into public.user_quests(user_id,quest_id,assigned_for,quest_type,title_snapshot,objective_snapshot,category,xp_reward,status,completed_at)
+    values($1,$2,current_date - 1,'DAILY','PREVIOUS COMPLETED','Fixture evidence for discipline capability.','DISCIPLINE',50,'COMPLETED',now())`,
+    [user,parentLibraryId]);
+
   const propose = ids => db.query("select public.system_propose_quest_objectives($1,$2::uuid[],$3::text[]) as value", [questId, ids, ids.map(() => "QA recommendation")]);
   const initialIds = [taskIds.PHYSICAL_MOVE, taskIds.INTELLECT_READ, taskIds.DISCIPLINE_FOCUS_BLOCK];
   const proposed = (await propose(initialIds)).rows[0].value;
@@ -190,10 +198,10 @@ test("adaptive objective recommendations respect identity, balance, recency and 
     { id: "s1", title: "Connect", pillar: "SOCIAL", difficulty: "NORMAL", duration_minutes: 5, proof_type: "HONOR" },
   ];
   const identity = { primary: "WEALTH", secondary: ["SOCIAL", "MENTAL"] };
-  const hard = recommendQuestObjectives(tasks, identity, { level: 8, recentCompletionRate: 92 }, 3);
+  const hard = recommendQuestObjectives(tasks, identity, { level: 8, recentCompletionRate: 92, capabilityProfiles: { INDEPENDENCE: { band: "ADVANCED", readiness_score: 80 } } }, 3);
   assert.equal(hard.length, 3);
   assert.deepEqual(new Set(hard.map(row => row.pillar)), new Set(["PHYSICAL", "INTELLECT", "WEALTH"]));
-  assert.ok(hard.some(row => row.difficulty === "HARD"), "high completion rate and level should adapt toward harder tasks");
+  assert.ok(hard.some(row => row.difficulty === "HARD"), "advanced domain capability should adapt toward harder tasks independently of rank");
   const easy = recommendQuestObjectives(tasks, identity, { level: 2, recentCompletionRate: 30 }, 3);
   assert.ok(easy.every(row => row.difficulty === "EASY" || row.difficulty === "NORMAL"));
   const recent = [{ title: "Move", date: new Date().toISOString() }];

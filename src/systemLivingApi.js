@@ -17,6 +17,14 @@ const messages = {
   WEEKLY_RECIPE_ADAPTATION_REQUIRED: "This recipe needs an ingredient adaptation. The current recipe cannot be assigned with those restrictions. Clear this only if it does not apply, or choose the outfit boss.",
   WEEKLY_FREEZER_REQUIRED: "This full-week lunch batch needs a freezer for the later portions. Choose a different boss if a freezer is unavailable.",
   WEEKLY_FREEZER_OR_PANTRY_REQUIRED: "A full week of wet breakfasts needs freezer space. Choose the ready-to-eat pantry option or a different boss.",
+  GROWTH_MENTOR_UNAVAILABLE: "The mentor service is temporarily unavailable. Your reflection is still on this screen; retry when available.",
+  GROWTH_REVIEW_RESPONSE_INVALID: "The mentor response could not be validated. No review was saved; please retry.",
+  GROWTH_WEEK_INVALID: "The selected review week is invalid. Refresh the Growth Report and retry.",
+  GROWTH_WEEK_MUST_START_ON_MONDAY: "Growth reviews must use a Monday start date. Refresh the report and retry.",
+  GROWTH_REFLECTION_INCOMPLETE: "Add what you accomplished and what you want to focus on next week before submitting.",
+  GROWTH_HISTORY_UNAVAILABLE: "Your Growth Report history is temporarily unavailable. Please retry.",
+  GROWTH_SAVE_FAILED: "Your review could not be saved. Your reflection has not been recorded; please retry.",
+
 };
 
 export async function livingSystemAction(action, payload = {}) {
@@ -54,5 +62,16 @@ export async function reviewQuestObjectiveOnBackend({ objectiveId, evidence, tim
       note: String(evidence || "").trim().slice(0, 1000),
       imagePath: String(imagePath || ""),
     },
+  });
+}
+
+export async function fetchGrowthReviewHistory() {
+  return livingSystemAction("growth_review_history");
+}
+
+export async function submitGrowthReviewOnBackend({ weekStart, reflection }) {
+  return livingSystemAction("submit_growth_review", {
+    week_start: weekStart,
+    reflection,
   });
 }

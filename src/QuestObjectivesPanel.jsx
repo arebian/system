@@ -79,7 +79,13 @@ export default function QuestObjectivesPanel({ userQuestId, pillar, identity, pr
       setObjectives(result?.objectives || []);
       setMessage("SYSTEM recommendations are ready. Review each objective before accepting.");
     } catch (error) {
-      setMessage(error?.message || "OBJECTIVE_PROPOSAL_FAILED");
+      const code = String(error?.code || error?.message || "");
+      const capabilityMessages = {
+        TASK_CAPABILITY_REQUIREMENT_NOT_MET: "Your current capability assessment does not match one of those missions. Refresh the task list and try again.",
+        TASK_READINESS_REQUIREMENT_NOT_MET: "Your current readiness level does not support that mission yet. Choose a suitable alternative.",
+        TASK_EQUIPMENT_NOT_AVAILABLE: "That mission requires equipment not listed in your Foundation Scan. Update your available equipment or choose another mission.",
+      };
+      setMessage(capabilityMessages[code] || error?.message || "OBJECTIVE_PROPOSAL_FAILED");
     } finally { setBusy(false); }
   }, [userQuestId, recommendations, recommendationLimit, busy]);
 
@@ -242,6 +248,12 @@ export default function QuestObjectivesPanel({ userQuestId, pillar, identity, pr
               </div>
               <h5>{item.title_snapshot}</h5>
               <p>{item.objective_snapshot}</p>
+              {item.recommendation_reason && <small className="quest-objective-reason">{item.recommendation_reason}</small>}
+              {item.metadata?.capability_band_at_assignment && (
+                <small className="quest-objective-reason">
+                  CAPABILITY {item.metadata.capability_band_at_assignment} · PLAYER RANK {item.metadata.player_rank_at_assignment ?? "—"}
+                </small>
+              )}
               <div className="quest-objective-meta">{item.difficulty} · {item.duration_minutes} MIN · {item.status}</div>
               {item.status === "PROPOSED" && (
                 <div className="quest-objective-actions">
