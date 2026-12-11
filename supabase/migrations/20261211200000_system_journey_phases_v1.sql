@@ -56,6 +56,8 @@ declare
   v_window_days integer := 28;
   v_window_start date;
   v_window_start_ts timestamptz;
+  v_timezone text := 'UTC';
+  v_today date;
   v_assigned_quests integer := 0;
   v_completed_quests integer := 0;
   v_completed_objectives integer := 0;
@@ -84,11 +86,16 @@ begin
   from public.player_journey_phases
   where user_id = v_user;
 
+  select coalesce(nullif(timezone,''),'UTC') into v_timezone
+  from public.player_routines where user_id = v_user;
+  v_timezone := coalesce(nullif(v_timezone,''),'UTC');
+
   v_phase := coalesce(v_phase, 'REBUILD');
   v_phase_started_at := coalesce(v_phase_started_at, v_profile_created_at, now());
   v_window_days := case when v_phase = 'REBUILD' then 28 else 90 end;
-  v_window_start := current_date - (v_window_days - 1);
-  v_window_start_ts := now() - make_interval(days => v_window_days);
+  v_today := (now() at time zone v_timezone)::date;
+  v_window_start := v_today - (v_window_days - 1);
+  v_window_start_ts := v_window_start::timestamp at time zone v_timezone;
   v_days_in_phase := greatest(0, floor(extract(epoch from (now() - v_phase_started_at)) / 86400)::integer);
 
   select count(*)::integer,
@@ -97,7 +104,7 @@ begin
   from public.user_quests
   where user_id = v_user
     and assigned_for >= v_window_start
-    and assigned_for <= current_date;
+    and assigned_for <= v_today;
 
   if v_assigned_quests > 0 then
     v_completion_rate := round((v_completed_quests::numeric / v_assigned_quests::numeric) * 100, 1);
