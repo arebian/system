@@ -25,7 +25,7 @@ function logSafeReviewDiagnostic(event: string, details: Record<string, unknown>
 async function reasonAboutProof({ snapshot, proof, apiKey, model, imageUrl, fetcher }: any) {
   if (!apiKey) {
     logSafeReviewDiagnostic("provider_not_configured", { reason: "OPENAI_API_KEY_MISSING" });
-    throw new PublicFailure("REVIEW_UNAVAILABLE", 503);
+    throw new PublicFailure("GROWTH_MENTOR_UNAVAILABLE", 503);
   }
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 24000);
@@ -93,7 +93,7 @@ async function reasonAboutProof({ snapshot, proof, apiKey, model, imageUrl, fetc
 }
 
 async function reasonAboutGrowthReview({ reflection, evidence, apiKey, model, fetcher }: any) {
-  if (!apiKey) throw new PublicFailure("REVIEW_UNAVAILABLE", 503);
+  if (!apiKey) throw new PublicFailure("GROWTH_MENTOR_UNAVAILABLE", 503);
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 24000);
   try {
@@ -112,12 +112,12 @@ async function reasonAboutGrowthReview({ reflection, evidence, apiKey, model, fe
         text: { format: { type: "json_schema", name: "growth_mentor_review", strict: true, schema: GROWTH_MENTOR_SCHEMA } },
       }),
     });
-    if (!response.ok) throw new PublicFailure("REVIEW_UNAVAILABLE", 503);
+    if (!response.ok) throw new PublicFailure("GROWTH_MENTOR_UNAVAILABLE", 503);
     const parsed = JSON.parse(responseText(await response.json()));
     try {
       return guardGrowthMentorFeedback(parsed);
     } catch {
-      throw new PublicFailure("REVIEW_RESPONSE_INVALID", 503);
+      throw new PublicFailure("GROWTH_REVIEW_RESPONSE_INVALID", 503);
     }
   } catch (error: any) {
     if (error instanceof PublicFailure) throw error;
