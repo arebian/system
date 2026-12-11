@@ -627,6 +627,14 @@ export async function bootstrapAuthoritativeProfile() {
   return legacy;
 }
 
+export async function fetchGrowthReviewContext(weekStart) {
+  const { data, error } = await supabase.rpc("system_growth_review_context_v1", {
+    p_week_start: weekStart,
+  });
+  if (error) throw error;
+  return data || null;
+}
+
 export async function fetchQuestTaskLibrary() {
   const { data, error } = await supabase
     .from("quest_task_library")
