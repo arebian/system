@@ -26,13 +26,7 @@ declare
   v_completed integer := 0;
   v_pillar text;
 begin
-  v_raw_score := coalesce(
-    p_profile_data #>> array['capabilityProfiles', v_domain, 'readiness_score'],
-    p_profile_data #>> array['capabilities', v_domain, 'readiness_score']
-  );
-  if coalesce(v_raw_score, '') ~ '^-?[0-9]+(\.[0-9]+)?$' then
-    return greatest(0, least(100, round(v_raw_score::numeric)::integer));
-  end if;
+  -- Readiness is derived from server-owned activity and Foundation Scan data.
 
   if v_domain = 'PHYSICAL' then
     v_experience := upper(coalesce(p_profile_data #>> '{foundationScan,experience}', 'NEW'));
@@ -136,10 +130,8 @@ declare
   v_recovery text;
   v_score integer;
 begin
-  v_band := upper(coalesce(
-    nullif(p_profile_data #>> array['capabilityProfiles', v_domain, 'band'], ''),
-    nullif(p_profile_data #>> array['capabilities', v_domain, 'band'], '')
-  ));
+  -- Capability bands are inferred server-side; client-supplied overrides are ignored.
+  v_band := null;
 
   if coalesce(v_band, '') not in ('BEGINNER','NOVICE','INTERMEDIATE','ADVANCED','EXPERT') then
     if v_domain = 'PHYSICAL' then
@@ -472,13 +464,8 @@ begin
   if not found then raise exception 'PROFILE_NOT_READY'; end if;
 
   foreach v_domain in array array['PHYSICAL','DISCIPLINE','LEARNING','RESILIENCE','SOCIAL','INDEPENDENCE','CHARACTER'] loop
-    v_band := upper(coalesce(
-      nullif(v_profile_data #>> array['capabilityProfiles', v_domain, 'band'], ''),
-      nullif(v_profile_data #>> array['capabilities', v_domain, 'band'], '')
-    ));
-    if v_band not in ('BEGINNER','NOVICE','INTERMEDIATE','ADVANCED','EXPERT') then
-      v_band := null;
-    end if;
+    -- The client receives readiness and source data, never a writable band override.
+    v_band := null;
 
     v_score := system_private.player_capability_readiness(v_profile_data, v_domain);
     v_recovery := upper(coalesce(
@@ -849,3 +836,37 @@ on conflict (code) do update set
   safety_notes = excluded.safety_notes,
   metadata = coalesce(quest_task_library.metadata, '{}'::jsonb) || excluded.metadata,
   updated_at = now();
+
+
+-- Capability evidence is authoritative server data. Authenticated profile
+-- initialization must not let a client inject bands, readiness or fake logs.
+create or replace function public.system_guard_profile_capability_data()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+begin
+  if coalesce(auth.role(), '') <> 'service_role' then
+    new.profile_data := coalesce(new.profile_data, '{}'::jsonb)
+      - array[
+        'capabilityProfiles',
+        'capabilities',
+        'capabilityEvidence',
+        'recentCompletionRate',
+        'completionRate',
+        'masteryLogs',
+        'userSkills'
+      ]::text[];
+  end if;
+  return new;
+end;
+$function$;
+
+revoke all on function public.system_guard_profile_capability_data() from public, anon;
+grant execute on function public.system_guard_profile_capability_data() to authenticated, service_role;
+
+drop trigger if exists profiles_guard_server_capability_data on public.profiles;
+create trigger profiles_guard_server_capability_data
+  before insert or update of profile_data on public.profiles
+  for each row execute function public.system_guard_profile_capability_data();
