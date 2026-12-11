@@ -604,7 +604,7 @@ values
 (
   'SOCIAL_DIFFICULT_CONVERSATION_ADVANCED',
   'PREPARE AND HOLD A CLEAR CONVERSATION',
-  'Prepare one respectful conversation that requires clarity or a boundary. Write the outcome you want, the facts you need to communicate, the other person's likely perspective and one question you will ask. Have the conversation if it is safe and appropriate, then record what you learned.',
+  'Prepare one respectful conversation that requires clarity or a boundary. Write the outcome you want, the facts you need to communicate, the perspective of the other person and one question you will ask. Have the conversation if it is safe and appropriate, then record what you learned.',
   'SOCIAL','HARD',35,1,30,'METRIC',
   'Do not initiate a conversation that could place you or another person at risk. Choose a safer channel or seek support when needed.',
   jsonb_build_object('capability_domain','SOCIAL','minimum_capability_band','ADVANCED','maximum_capability_band','EXPERT','minimum_readiness_score',68,'progression_type','COMMUNICATION_MASTERY')
@@ -646,7 +646,7 @@ values
   'COMPLETE A PRACTICAL SERVICE PROJECT',
   'Identify a genuine need in a community or shared environment. Agree on a useful contribution, plan the smallest safe action, complete it with appropriate permission, and record the outcome and what you would improve.',
   'SPIRITUAL','ELITE',60,1,35,'METRIC',
-  'Respect consent, privacy, safety and local rules. Do not publish another person's personal details without permission.',
+  'Respect consent, privacy, safety and local rules. Do not publish personal details belonging to another person without permission.',
   jsonb_build_object('capability_domain','CHARACTER','minimum_capability_band','EXPERT','maximum_capability_band','EXPERT','minimum_readiness_score',85,'progression_type','SERVICE_PROJECT')
 )
 on conflict (code) do update set
