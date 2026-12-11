@@ -182,7 +182,7 @@ values
   'Complete your established strength programme: 3–4 working sets of 6–10 controlled repetitions across 2–4 familiar movements, at a challenging but technically clean effort with about two good repetitions left in reserve. Record movements, sets, repetitions and load. Do not test a one-repetition maximum or train through pain.',
   'PHYSICAL','HARD',35,1,30,'METRIC',
   'Only use movements and equipment you already know how to perform safely. Stop if you experience pain, dizziness or unusual symptoms. Do not attempt maximal lifts.',
-  jsonb_build_object('capability_domain','PHYSICAL','minimum_capability_band','ADVANCED','maximum_capability_band','EXPERT','minimum_readiness_score',68,'equipment_required',jsonb_build_array('HOME','GYM'),'progression_type','CONTROLLED_VOLUME')
+  jsonb_build_object('capability_domain','PHYSICAL','minimum_capability_band','ADVANCED','maximum_capability_band','EXPERT','minimum_readiness_score',68,'equipment_required',jsonb_build_array('BODYWEIGHT','HOME','GYM'),'progression_type','CONTROLLED_VOLUME')
 ),
 (
   'PHYSICAL_CONDITIONING_ADVANCED',
@@ -190,7 +190,7 @@ values
   'Complete a familiar conditioning session: 5–6 rounds of one minute of brisk work followed by two minutes of easy recovery, using a low-impact activity you already tolerate. Record rounds and perceived effort. Keep the hard intervals controlled; this is not an all-out test.',
   'PHYSICAL','HARD',25,1,30,'METRIC',
   'Use a familiar low-impact modality. Keep the effort controlled and stop if you feel pain, dizziness or unusual shortness of breath.',
-  jsonb_build_object('capability_domain','PHYSICAL','minimum_capability_band','ADVANCED','maximum_capability_band','EXPERT','minimum_readiness_score',68,'equipment_required',jsonb_build_array('GYM','OUTDOOR'),'progression_type','CONTROLLED_INTERVALS')
+  jsonb_build_object('capability_domain','PHYSICAL','minimum_capability_band','ADVANCED','maximum_capability_band','EXPERT','minimum_readiness_score',68,'equipment_required',jsonb_build_array('BODYWEIGHT','GYM','OUTDOOR'),'progression_type','CONTROLLED_INTERVALS')
 ),
 (
   'PHYSICAL_EXPERT_PROGRAMME',
@@ -198,7 +198,7 @@ values
   'Follow the relevant session in your established training programme. Record the planned and completed work, including exercises, sets, repetitions, load or distance, and perceived effort. Stay within the programme; do not add unplanned volume or attempt maximal lifts.',
   'PHYSICAL','ELITE',40,1,35,'METRIC',
   'Requires an established training programme and appropriate equipment. Follow your existing recovery plan and do not train through pain or illness.',
-  jsonb_build_object('capability_domain','PHYSICAL','minimum_capability_band','EXPERT','maximum_capability_band','EXPERT','minimum_readiness_score',85,'equipment_required',jsonb_build_array('GYM'),'progression_type','PROGRAMMED_PERFORMANCE')
+  jsonb_build_object('capability_domain','PHYSICAL','minimum_capability_band','EXPERT','maximum_capability_band','EXPERT','minimum_readiness_score',85,'equipment_required',jsonb_build_array('BODYWEIGHT','HOME','GYM','OUTDOOR'),'progression_type','PROGRAMMED_PERFORMANCE')
 )
 on conflict (code) do update set
   title = excluded.title,
