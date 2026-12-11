@@ -15,28 +15,45 @@ declare
   v_domain text := upper(coalesce(p_domain, ''));
   v_band text;
   v_experience text;
+  v_recovery text;
 begin
   v_band := upper(coalesce(
     nullif(p_profile_data #>> array['capabilityProfiles', v_domain, 'band'], ''),
     nullif(p_profile_data #>> array['capabilities', v_domain, 'band'], '')
   ));
 
-  if v_band in ('BEGINNER','NOVICE','INTERMEDIATE','ADVANCED','EXPERT') then
-    return v_band;
+  if v_band not in ('BEGINNER','NOVICE','INTERMEDIATE','ADVANCED','EXPERT') then
+    if v_domain = 'PHYSICAL' then
+      v_experience := upper(coalesce(p_profile_data #>> '{foundationScan,experience}', 'NEW'));
+      v_band := case v_experience
+        when 'NEW' then 'BEGINNER'
+        when 'RETURNING' then 'NOVICE'
+        when 'REGULAR' then 'INTERMEDIATE'
+        when 'EXPERIENCED' then 'ADVANCED'
+        else 'BEGINNER'
+      end;
+    else
+      v_band := 'BEGINNER';
+    end if;
   end if;
 
-  if v_domain = 'PHYSICAL' then
-    v_experience := upper(coalesce(p_profile_data #>> '{foundationScan,experience}', 'NEW'));
-    return case v_experience
-      when 'NEW' then 'BEGINNER'
-      when 'RETURNING' then 'NOVICE'
-      when 'REGULAR' then 'INTERMEDIATE'
-      when 'EXPERIENCED' then 'ADVANCED'
+  -- A current recovery check-in can lower today's physical prescription by
+  -- one band; the persistent capability record itself is not downgraded.
+  v_recovery := upper(coalesce(
+    nullif(p_profile_data #>> array['capabilityProfiles', v_domain, 'recovery_status'], ''),
+    nullif(p_profile_data->>'recoveryStatus', '')
+  ));
+  if v_domain = 'PHYSICAL' and v_recovery in ('LOW','POOR','NEEDS_REST') then
+    v_band := case v_band
+      when 'EXPERT' then 'ADVANCED'
+      when 'ADVANCED' then 'INTERMEDIATE'
+      when 'INTERMEDIATE' then 'NOVICE'
+      when 'NOVICE' then 'BEGINNER'
       else 'BEGINNER'
     end;
   end if;
 
-  return 'BEGINNER';
+  return v_band;
 end;
 $function$;
 
@@ -98,7 +115,11 @@ language sql
 immutable
 set search_path = ''
 as $function$
-  select upper(coalesce(nullif(p_profile_data #>> '{foundationScan,equipment}', ''), 'BODYWEIGHT'));
+  select upper(coalesce(
+    nullif(p_profile_data #>> '{capabilityProfiles,PHYSICAL,equipment}', ''),
+    nullif(p_profile_data #>> '{foundationScan,equipment}', ''),
+    'BODYWEIGHT'
+  ));
 $function$;
 
 create or replace function system_private.capability_band_rank(p_band text)
