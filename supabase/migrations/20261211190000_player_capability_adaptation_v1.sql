@@ -62,7 +62,7 @@ begin
     from jsonb_array_elements(
       case when jsonb_typeof(p_profile_data->'userSkills') = 'array'
         then p_profile_data->'userSkills' else '[]'::jsonb end
-    ) as skill
+    ) as skills(skill)
     where upper(coalesce(skill->>'status', '')) = 'MASTERED';
     return least(100, 25 + least(35, v_records * 5) + least(40, v_mastered * 10));
   else
@@ -338,6 +338,13 @@ begin
     if not found then raise exception 'TASK_NOT_AVAILABLE'; end if;
 
     v_domain := upper(coalesce(v_task.metadata->>'capability_domain', v_task.pillar, 'DISCIPLINE'));
+    v_domain := case v_domain
+      when 'INTELLECT' then 'LEARNING'
+      when 'MENTAL' then 'RESILIENCE'
+      when 'WEALTH' then 'INDEPENDENCE'
+      when 'SPIRITUAL' then 'CHARACTER'
+      else v_domain
+    end;
     v_player_band := system_private.player_capability_band(v_profile_data, v_domain);
     v_minimum_band := upper(coalesce(v_task.metadata->>'minimum_capability_band','BEGINNER'));
     v_maximum_band := upper(coalesce(v_task.metadata->>'maximum_capability_band','EXPERT'));
