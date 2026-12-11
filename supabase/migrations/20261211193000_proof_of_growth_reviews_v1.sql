@@ -50,6 +50,7 @@ declare
   v_week_end date;
   v_start timestamptz;
   v_end timestamptz;
+  v_timezone text := 'UTC';
   v_result jsonb;
 begin
   if v_user is null then raise exception 'AUTH_REQUIRED'; end if;
@@ -58,8 +59,13 @@ begin
   end if;
 
   v_week_end := v_week_start + 6;
-  v_start := v_week_start::timestamp at time zone 'UTC';
-  v_end := (v_week_end + 1)::timestamp at time zone 'UTC';
+  select pr.timezone into v_timezone
+  from public.player_routines pr
+  where pr.user_id = v_user
+    and exists (select 1 from pg_timezone_names tz where tz.name = pr.timezone);
+  v_timezone := coalesce(nullif(v_timezone, ''), 'UTC');
+  v_start := v_week_start::timestamp at time zone v_timezone;
+  v_end := (v_week_end + 1)::timestamp at time zone v_timezone;
 
   select jsonb_build_object(
     'week_start', v_week_start,
