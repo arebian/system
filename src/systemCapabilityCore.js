@@ -7,6 +7,7 @@ export const CAPABILITY_BANDS = ["BEGINNER", "NOVICE", "INTERMEDIATE", "ADVANCED
 export const CAPABILITY_DOMAINS = ["PHYSICAL", "DISCIPLINE", "LEARNING", "RESILIENCE", "SOCIAL", "INDEPENDENCE", "CHARACTER"];
 const BAND_RANK = Object.fromEntries(CAPABILITY_BANDS.map((band, index) => [band, index + 1]));
 const EXPERIENCE_SCORE = { NEW: 20, RETURNING: 42, REGULAR: 63, EXPERIENCED: 76 };
+const EXPERIENCE_BAND = { NEW: "BEGINNER", RETURNING: "NOVICE", REGULAR: "INTERMEDIATE", EXPERIENCED: "ADVANCED" };
 const ACTIVITY_BONUS = { LOW: 0, MODERATE: 2, ACTIVE: 5, VERY_ACTIVE: 7 };
 const PILLAR_DOMAIN = {
   PHYSICAL: "PHYSICAL",
@@ -50,7 +51,7 @@ function inferredReadiness(profile = {}, domain, now) {
   if (domain === "PHYSICAL") {
     const experience = normalized(foundation.experience);
     const activity = normalized(foundation.activityLevel);
-    const score = clamp((EXPERIENCE_SCORE[experience] ?? 20) + (ACTIVITY_BONUS[activity] ?? 0) + Math.min(10, recentWorkoutCount(profile, now) * 2));
+    const score = clamp((EXPERIENCE_SCORE[experience] ?? 20) + (ACTIVITY_BONUS[activity] ?? 0));
     return { score, source: experience ? "FOUNDATION_SCAN" : "SAFE_DEFAULT", confidence: experience ? "SELF_REPORTED" : "LOW" };
   }
 
@@ -86,21 +87,19 @@ export function deriveCapabilityProfile(profile = {}, domain = "PHYSICAL", now =
   const storedScore = stored?.readiness_score ?? stored?.readinessScore;
   const readinessScore = storedScore == null ? inferred.score : clamp(storedScore);
   const explicitBand = stored?.band || stored?.capability_band;
+  const physicalExperience = normalized(profile.foundationScan?.experience);
+  const inferredBand = key === "PHYSICAL"
+    ? (EXPERIENCE_BAND[physicalExperience] || "BEGINNER")
+    : scoreToBand(readinessScore);
   const baseBand = explicitBand
     ? normalizeCapabilityBand(explicitBand)
-    : scoreToBand(readinessScore);
+    : inferredBand;
 
-  const recoveryScore = clamp(profile.attributes?.RECOVERY ?? profile.attributes?.recovery ?? 60);
-  const lastWorkout = profile.workoutLog?.[0]?.date || profile.workoutLog?.[0]?.completedAt;
-  const hoursSinceWorkout = lastWorkout
-    ? Math.max(0, (Number(now) - new Date(lastWorkout).getTime()) / 3600000)
-    : Infinity;
-  const recoveryStatus = normalized(profile.recoveryStatus);
-  const recoveryConstrained = key === "PHYSICAL" && (
-    recoveryScore < 30 ||
-    ["LOW", "POOR", "NEEDS_REST"].includes(recoveryStatus) ||
-    hoursSinceWorkout < 12
-  );
+  // Recovery is a separate signal, not the game's RECOVERY attribute.
+  // Only an explicit current recovery check-in may reduce today's prescription.
+  const recoveryStatus = normalized(stored?.recovery_status || profile.recoveryStatus);
+  const recoveryConstrained = key === "PHYSICAL" &&
+    ["LOW", "POOR", "NEEDS_REST"].includes(recoveryStatus);
 
   const baseRank = BAND_RANK[baseBand] || 1;
   const effectiveRank = recoveryConstrained ? Math.max(1, baseRank - 1) : baseRank;
@@ -115,7 +114,7 @@ export function deriveCapabilityProfile(profile = {}, domain = "PHYSICAL", now =
     source: explicitBand ? "PLAYER_CAPABILITY_PROFILE" : inferred.source,
     confidence: stored?.confidence || inferred.confidence,
     recoveryConstrained,
-    recoveryScore,
+    recoveryStatus: recoveryStatus || "NOT_REPORTED",
     equipment: normalized(stored?.equipment || foundationEquipment(profile)),
   };
 }
