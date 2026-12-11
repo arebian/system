@@ -94,7 +94,7 @@ Capability is now calibrated per domain using the same server-derived context th
 - DISCIPLINE: recent server-recorded parent-quest completion and current streak.
 - LEARNING: server-recorded skill progression and mastery.
 - RESILIENCE, SOCIAL, INDEPENDENCE and CHARACTER: approved objective evidence in the corresponding identity pillar.
-- Explicit capability profiles can override inferred bands; invalid overrides are ignored.
+- Client-supplied capability bands, readiness scores and evidence arrays are stripped from profile writes. Current bands are derived from server-owned activity and Foundation Scan data; any future manual calibration must be server-side and evidence-validated.
 - Recovery constraints affect today's physical assignment only. They do not lower long-term capability or journey phase eligibility.
 - Client recommendations and server acceptance use the same readiness scores, domain mapping and band thresholds.
 
