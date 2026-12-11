@@ -356,6 +356,16 @@ export async function bootstrapAuthoritativeProfile() {
       : {}),
   };
 
+  // Server-derived capability context is the same evidence and calibration
+  // used by the assignment RPC. Merge it over the cached profile so client
+  // recommendations and server validation stay aligned.
+  legacy.capabilityProfiles = {
+    ...(base.capabilityProfiles && typeof base.capabilityProfiles === "object" && !Array.isArray(base.capabilityProfiles)
+      ? base.capabilityProfiles : {}),
+    ...(state?.capabilityProfiles && typeof state.capabilityProfiles === "object" && !Array.isArray(state.capabilityProfiles)
+      ? state.capabilityProfiles : {}),
+  };
+
   // Store additional authoritative state without changing
   // any existing UI contracts yet. Future phases can consume it.
 
