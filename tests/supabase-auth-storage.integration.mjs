@@ -165,6 +165,13 @@ try {
   const bootstrapBody = await bootstrapResponse.json();
   assert.equal(bootstrapBody.data.profile.id, first.id);
   assert.deepEqual(bootstrapBody.data.profile.profile_data.identity, identity);
+  assert.equal(bootstrapBody.data.capabilityProfiles.PHYSICAL.readiness_score, 83,
+    "Bootstrap must return the same Foundation Scan readiness used by server assignment");
+  assert.equal(bootstrapBody.data.capabilityProfiles.PHYSICAL.equipment, "BODYWEIGHT");
+  assert.equal(bootstrapBody.data.capabilityProfiles.PHYSICAL.band, null,
+    "Inferred capability must remain distinct from an explicit capability override");
+  assert.ok(bootstrapBody.data.capabilityProfiles.DISCIPLINE.readiness_score >= 0,
+    "Bootstrap must expose server-derived discipline capability");
 
   const taskLibrary = await first.client.from("quest_task_library")
     .select("id,pillar,code,min_level,metadata").eq("pillar", "PHYSICAL").eq("active", true);
