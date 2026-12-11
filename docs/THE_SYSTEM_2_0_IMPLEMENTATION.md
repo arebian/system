@@ -84,3 +84,49 @@ Mentor feedback includes:
 The mentor cannot award XP, levels, ranks, attributes, cement or achievements. One review is stored per player/week. AI feedback is advisory; official progression remains server-authoritative.
 
 The review table is owner-readable under RLS. Writes are performed by the authenticated Edge Function using its service role after verifying the requesting user. The live database migration remains staged and is not applied by this branch.
+
+
+## Expanded capability adaptation
+
+Capability is now calibrated per domain using the same server-derived context that is returned to the client for recommendation explanations.
+
+- PHYSICAL: Foundation Scan experience, activity level, equipment and current recovery check-in.
+- DISCIPLINE: recent server-recorded parent-quest completion and current streak.
+- LEARNING: server-recorded skill progression and mastery.
+- RESILIENCE, SOCIAL, INDEPENDENCE and CHARACTER: approved objective evidence in the corresponding identity pillar.
+- Explicit capability profiles can override inferred bands; invalid overrides are ignored.
+- Recovery constraints affect today's physical assignment only. They do not lower long-term capability or journey phase eligibility.
+- Client recommendations and server acceptance use the same readiness scores, domain mapping and band thresholds.
+
+Every existing task in the seven-pillar catalogue now carries a capability domain, minimum/maximum capability band and readiness requirement. Player level is not used as a substitute for domain capability. Advanced and expert catalogue work is available at level 1 when the player's evidence supports it.
+
+Additional advanced/expert tasks cover discipline systems, applied learning, resilience practice, communication, value creation and service. They remain gated by capability, readiness and the existing proof-review path.
+
+## Rebuild → Develop → Master
+
+Journey phase is independent of E–S rank, XP, class, cement and achievements. A phase changes only after the player reviews the evidence and explicitly chooses to advance. The server rechecks all requirements at the moment of transition.
+
+**REBUILD → DEVELOP** requires, in the last 28 days:
+- At least 21 days in REBUILD.
+- 24 approved objectives and 8 completed parent quests.
+- At least 60% parent-quest completion.
+- 2 weekly Proof of Growth reviews.
+- Approved evidence in at least 2 pillars.
+
+**DEVELOP → MASTER** requires, in the last 90 days:
+- At least 60 days in DEVELOP.
+- 90 approved objectives and 30 completed parent quests.
+- At least 75% parent-quest completion.
+- 6 weekly Proof of Growth reviews.
+- Approved evidence in all 3 active daily pillars.
+- At least 2 capability domains at INTERMEDIATE or above.
+
+The phase service uses the player's configured timezone, records every transition and does not award progression currency or change the player's rank. Temporary recovery status does not block long-term phase eligibility.
+
+## Verification
+
+- Unit tests cover capability calibration, task filtering and Growth Mentor response validation.
+- The production build is required on every branch update.
+- The Supabase integration workflow starts a fresh local stack, applies the full migration history, starts the local Edge Functions and runs authenticated integration tests.
+- Integration coverage compares two level-1 players with different Foundation Scan capability, checks server/client capability context, verifies Growth Report access and rejects premature phase advancement.
+- Production migrations and Edge Function deployment remain a separate, explicitly approved release step.
