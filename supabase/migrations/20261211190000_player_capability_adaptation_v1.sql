@@ -22,7 +22,7 @@ begin
     nullif(p_profile_data #>> array['capabilities', v_domain, 'band'], '')
   ));
 
-  if v_band not in ('BEGINNER','NOVICE','INTERMEDIATE','ADVANCED','EXPERT') then
+  if coalesce(v_band, '') not in ('BEGINNER','NOVICE','INTERMEDIATE','ADVANCED','EXPERT') then
     if v_domain = 'PHYSICAL' then
       v_experience := upper(coalesce(p_profile_data #>> '{foundationScan,experience}', 'NEW'));
       v_band := case v_experience
