@@ -80,12 +80,11 @@ begin
     return round(v_score)::integer;
   elsif v_domain = 'LEARNING' then
     if v_user is not null then
-      select count(*)::integer into v_records
-      from public.learning_records
-      where user_id = v_user and created_at >= now() - interval '28 days';
-      select count(*)::integer into v_mastered
+      select count(*)::integer,
+             count(*) filter (where status = 'MASTERED')::integer
+      into v_records, v_mastered
       from public.user_skills
-      where user_id = v_user and status = 'MASTERED';
+      where user_id = v_user;
     else
       v_records := case when jsonb_typeof(p_profile_data->'masteryLogs') = 'array'
         then jsonb_array_length(p_profile_data->'masteryLogs') else 0 end;
