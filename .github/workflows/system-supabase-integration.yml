@@ -33,9 +33,10 @@ jobs:
         run: npm ci
 
       - name: Set up Supabase CLI
+        id: supabase_cli
         uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 2.79.0
 
       - name: Start local Supabase and apply all migrations
         run: supabase start
@@ -94,5 +95,5 @@ jobs:
         run: cat /tmp/system-edge-functions.log || true
 
       - name: Stop local Supabase
-        if: always()
+        if: always() && steps.supabase_cli.outcome == 'success'
         run: supabase stop --no-backup
