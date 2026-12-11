@@ -22,10 +22,11 @@ function formatDate(value) {
 }
 
 function EvidenceMetric({ label, value, detail }) {
+  const displayValue = typeof value === "number" ? value.toLocaleString() : String(value ?? "0");
   return (
     <article className="growth-evidence-metric">
       <small>{label}</small>
-      <strong>{Number(value || 0).toLocaleString()}</strong>
+      <strong>{displayValue}</strong>
       {detail && <span>{detail}</span>}
     </article>
   );
@@ -167,6 +168,7 @@ export default function GrowthReport() {
             <p className="growth-evidence-note">These counts describe recorded activity. They do not independently prove effort, character, confidence or the quality of every action.</p>
           </section>
 
+          {phaseContext ? (
           <section className="growth-phase-panel">
             <div className="growth-panel-heading">
               <div><small>02 // THE LONG-TERM JOURNEY</small><h3>REBUILD → DEVELOP → MASTER</h3></div>
@@ -229,6 +231,9 @@ export default function GrowthReport() {
             )}
             {phaseMessage && <p className="growth-phase-message" role="status">{phaseMessage}</p>}
           </section>
+          ) : (
+            <div className="growth-report-state">JOURNEY PHASE STATUS IS NOT AVAILABLE. REFRESH THE REPORT TO RETRY.</div>
+          )}
 
           {review ? (
             <section className="growth-mentor-panel">
