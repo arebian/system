@@ -446,3 +446,69 @@ $function$;
 
 revoke all on function public.system_propose_quest_objectives(uuid,uuid[],text[]) from public, anon;
 grant execute on function public.system_propose_quest_objectives(uuid,uuid[],text[]) to authenticated;
+
+
+-- Return the same server-derived capability context used by assignment so the
+-- client can explain and rank recommendations without trusting browser data.
+create or replace function public.system_capability_context_v1()
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_user uuid := auth.uid();
+  v_profile_data jsonb := '{}'::jsonb;
+  v_domain text;
+  v_band text;
+  v_recovery text;
+  v_equipment text;
+  v_score integer;
+  v_result jsonb := '{}'::jsonb;
+begin
+  if v_user is null then raise exception 'AUTH_REQUIRED'; end if;
+
+  select coalesce(profile_data, '{}'::jsonb) into v_profile_data
+  from public.profiles where id = v_user;
+  if not found then raise exception 'PROFILE_NOT_READY'; end if;
+
+  foreach v_domain in array array['PHYSICAL','DISCIPLINE','LEARNING','RESILIENCE','SOCIAL','INDEPENDENCE','CHARACTER'] loop
+    v_band := upper(coalesce(
+      nullif(v_profile_data #>> array['capabilityProfiles', v_domain, 'band'], ''),
+      nullif(v_profile_data #>> array['capabilities', v_domain, 'band'], '')
+    ));
+    if v_band not in ('BEGINNER','NOVICE','INTERMEDIATE','ADVANCED','EXPERT') then
+      v_band := null;
+    end if;
+
+    v_score := system_private.player_capability_readiness(v_profile_data, v_domain);
+    v_recovery := upper(coalesce(
+      nullif(v_profile_data #>> array['capabilityProfiles', v_domain, 'recovery_status'], ''),
+      nullif(v_profile_data->>'recoveryStatus', '')
+    ));
+    v_equipment := case when v_domain = 'PHYSICAL'
+      then system_private.player_equipment(v_profile_data) else null end;
+
+    v_result := v_result || jsonb_build_object(
+      v_domain,
+      jsonb_build_object(
+        'band', v_band,
+        'readiness_score', v_score,
+        'recovery_status', v_recovery,
+        'equipment', v_equipment,
+        'source', case when v_domain = 'PHYSICAL' then 'FOUNDATION_SCAN' else 'SERVER_ACTIVITY' end,
+        'confidence', case
+          when v_domain = 'PHYSICAL' and nullif(v_profile_data #>> '{foundationScan,experience}', '') is not null then 'SELF_REPORTED'
+          when v_score > 25 then 'INFERRED'
+          else 'LOW'
+        end
+      )
+    );
+  end loop;
+
+  return v_result;
+end;
+$function$;
+
+revoke all on function public.system_capability_context_v1() from public, anon;
+grant execute on function public.system_capability_context_v1() to authenticated;
