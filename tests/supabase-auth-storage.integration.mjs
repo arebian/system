@@ -265,6 +265,77 @@ try {
   assert.ok(blockedPhaseAdvance.error, "The player cannot skip REBUILD without the required real-world evidence");
   assert.match(String(blockedPhaseAdvance.error.message || blockedPhaseAdvance.error), /JOURNEY_PHASE_REQUIREMENTS_NOT_MET/);
 
+  // Seed synthetic, server-owned evidence to exercise the successful transition
+  // path. These rows belong only to this temporary integration-test user.
+  const phaseQuestFixtures = Array.from({ length: 8 }, (_, index) => ({
+    user_id: first.id,
+    quest_id: null,
+    assigned_for: new Date(Date.now() - (index + 1) * 86400000).toISOString().slice(0, 10),
+    quest_type: "DAILY",
+    title_snapshot: "INTEGRATION COMPLETED QUEST",
+    objective_snapshot: "Synthetic server-owned evidence for phase transition testing.",
+    category: index % 2 === 0 ? "PHYSICAL" : "MENTAL",
+    xp_reward: 0,
+    status: "COMPLETED",
+    completed_at: new Date(Date.now() - (index + 1) * 86400000).toISOString(),
+    metadata: { integration_fixture: true },
+  }));
+  const phaseQuestInsert = await admin.from("user_quests").insert(phaseQuestFixtures).select("id,category,completed_at");
+  assert.ifError(phaseQuestInsert.error);
+  const phaseObjectiveFixtures = phaseQuestInsert.data.flatMap((quest, index) =>
+    Array.from({ length: 3 }, (_, objectiveIndex) => ({
+      user_id: first.id,
+      user_quest_id: quest.id,
+      task_id: null,
+      title_snapshot: "INTEGRATION APPROVED OBJECTIVE",
+      objective_snapshot: "Synthetic completed objective for phase transition testing.",
+      pillar: quest.category,
+      difficulty: "NORMAL",
+      duration_minutes: 10,
+      xp_reward: 0,
+      proof_type: "NOTE",
+      status: "COMPLETED",
+      completed_at: quest.completed_at,
+      metadata: { integration_fixture: true, objective_index: objectiveIndex },
+    }))
+  );
+  const phaseObjectiveInsert = await admin.from("user_quest_objectives").insert(phaseObjectiveFixtures).select("id");
+  assert.ifError(phaseObjectiveInsert.error);
+
+  const priorWeekStart = new Date(today.getTime() - 7 * 86400000).toISOString().slice(0, 10);
+  const earlierWeekStart = new Date(today.getTime() - 14 * 86400000).toISOString().slice(0, 10);
+  const growthReviewFixtures = [priorWeekStart, earlierWeekStart].map(week_start => ({
+    user_id: first.id,
+    week_start,
+    week_end: new Date(new Date(week_start + "T00:00:00.000Z").getTime() + 6 * 86400000).toISOString().slice(0, 10),
+    self_assessment: { accomplishments: ["integration evidence"], next_focus: "continue" },
+    evidence_snapshot: { source: "INTEGRATION_TEST" },
+    mentor_feedback: { summary: "Synthetic fixture only." },
+    status: "REVIEWED",
+    model: "integration-test",
+  }));
+  const growthReviewInsert = await admin.from("player_growth_reviews").insert(growthReviewFixtures).select("id");
+  assert.ifError(growthReviewInsert.error);
+
+  const phaseStateInsert = await admin.from("player_journey_phases").upsert({
+    user_id: first.id,
+    phase: "REBUILD",
+    phase_started_at: new Date(Date.now() - 22 * 86400000).toISOString(),
+  });
+  assert.ifError(phaseStateInsert.error);
+
+  const eligibleJourney = await first.client.rpc("system_journey_phase_context_v1");
+  assert.ifError(eligibleJourney.error);
+  assert.equal(eligibleJourney.data.eligible, true, "The full evidence fixture should qualify for DEVELOP");
+  const advancedJourney = await first.client.rpc("system_advance_journey_phase_v1", { p_target_phase: "DEVELOP" });
+  assert.ifError(advancedJourney.error);
+  assert.equal(advancedJourney.data.current_phase, "DEVELOP");
+  assert.equal(advancedJourney.data.context.current_phase, "DEVELOP");
+  const phaseHistory = await first.client.from("player_journey_phase_history")
+    .select("previous_phase,new_phase").eq("user_id", first.id);
+  assert.ifError(phaseHistory.error);
+  assert.deepEqual(phaseHistory.data.map(item => [item.previous_phase, item.new_phase]), [["REBUILD", "DEVELOP"]]);
+
   const growthHistory = await first.client.functions.invoke("system-api", {
     body: { action: "growth_review_history", payload: {} },
   });
@@ -459,6 +530,7 @@ try {
       "authenticated weekly Proof of Growth evidence context",
       "server-gated REBUILD to DEVELOP phase progression",
       "blocked phase advancement without sufficient evidence",
+      "evidence-qualified phase advancement and immutable phase history",
       "authenticated Growth Report history route",
       "players cannot forge canonical mentor reviews",
       "cross-user profile isolation by RLS",
