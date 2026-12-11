@@ -59,17 +59,13 @@ begin
     if v_assigned > 0 then
       v_completion := (v_completed::numeric / v_assigned::numeric) * 100;
     else
-      v_raw_score := coalesce(p_profile_data->>'recentCompletionRate', p_profile_data->>'completionRate', '');
-      v_completion := case when v_raw_score ~ '^-?[0-9]+(\.[0-9]+)?$' then v_raw_score::numeric else 25 end;
+      v_completion := 25;
     end if;
     if v_user is not null then
       select coalesce(streak, 0)::numeric into v_streak
       from public.profiles where id = v_user;
     end if;
-    if v_streak is null then
-      v_raw_score := coalesce(p_profile_data->>'streak', '');
-      v_streak := case when v_raw_score ~ '^-?[0-9]+(\.[0-9]+)?$' then v_raw_score::numeric else 0 end;
-    end if;
+    v_streak := coalesce(v_streak, 0);
     v_score := greatest(0, least(100, v_completion * 0.9 + greatest(0, least(10, v_streak))));
     return round(v_score)::integer;
   elsif v_domain = 'LEARNING' then
@@ -80,14 +76,8 @@ begin
       from public.user_skills
       where user_id = v_user;
     else
-      v_records := case when jsonb_typeof(p_profile_data->'masteryLogs') = 'array'
-        then jsonb_array_length(p_profile_data->'masteryLogs') else 0 end;
-      select count(*)::integer into v_mastered
-      from jsonb_array_elements(
-        case when jsonb_typeof(p_profile_data->'userSkills') = 'array'
-          then p_profile_data->'userSkills' else '[]'::jsonb end
-      ) as skills(skill)
-      where upper(coalesce(skill->>'status', '')) = 'MASTERED';
+      v_records := 0;
+      v_mastered := 0;
     end if;
     return least(100, 25 + least(35, v_records * 5) + least(40, v_mastered * 10));
   else
@@ -105,10 +95,6 @@ begin
         and status = 'COMPLETED'
         and completed_at >= now() - interval '28 days';
     end if;
-    v_records := greatest(v_records,
-      case when jsonb_typeof(p_profile_data #> array['capabilityEvidence', v_domain]) = 'array'
-        then jsonb_array_length(p_profile_data #> array['capabilityEvidence', v_domain]) else 0 end
-    );
     return least(100, 20 + least(60, v_records * 8));
   end if;
 end;
