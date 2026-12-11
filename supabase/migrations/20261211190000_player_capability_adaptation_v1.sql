@@ -166,6 +166,7 @@ set min_level = 1,
     metadata = coalesce(metadata, '{}'::jsonb) || jsonb_build_object(
       'capability_domain','PHYSICAL',
       'minimum_capability_band','INTERMEDIATE',
+      'maximum_capability_band','ADVANCED',
       'minimum_readiness_score',48,
       'equipment_required',jsonb_build_array('BODYWEIGHT','HOME','GYM','OUTDOOR')
     ),
@@ -189,7 +190,7 @@ values
   'Complete a familiar conditioning session: 5–6 rounds of one minute of brisk work followed by two minutes of easy recovery, using a low-impact activity you already tolerate. Record rounds and perceived effort. Keep the hard intervals controlled; this is not an all-out test.',
   'PHYSICAL','HARD',25,1,30,'METRIC',
   'Use a familiar low-impact modality. Keep the effort controlled and stop if you feel pain, dizziness or unusual shortness of breath.',
-  jsonb_build_object('capability_domain','PHYSICAL','minimum_capability_band','ADVANCED','minimum_readiness_score',68,'equipment_required',jsonb_build_array('GYM','OUTDOOR'),'progression_type','CONTROLLED_INTERVALS')
+  jsonb_build_object('capability_domain','PHYSICAL','minimum_capability_band','ADVANCED','maximum_capability_band','EXPERT','minimum_readiness_score',68,'equipment_required',jsonb_build_array('GYM','OUTDOOR'),'progression_type','CONTROLLED_INTERVALS')
 ),
 (
   'PHYSICAL_EXPERT_PROGRAMME',
