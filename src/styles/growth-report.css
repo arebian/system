@@ -199,3 +199,68 @@
   .growth-reflection-panel,
   .growth-history-panel { padding: 15px; }
 }
+
+
+.growth-phase-panel {
+  display: grid;
+  gap: 15px;
+  padding: 20px;
+  border: 1px solid rgba(214, 168, 75, .22);
+  border-radius: 16px;
+  background: linear-gradient(145deg, rgba(30, 41, 59, .76), rgba(2, 6, 23, .7));
+  box-shadow: 0 12px 32px rgba(0, 0, 0, .12);
+}
+.growth-phase-track {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.growth-phase-track > div {
+  display: grid;
+  gap: 7px;
+  padding: 12px;
+  border: 1px solid rgba(148, 163, 184, .15);
+  border-radius: 10px;
+  background: rgba(2, 6, 23, .32);
+}
+.growth-phase-track > div span { color: #64748b; font-size: 9px; letter-spacing: .12em; }
+.growth-phase-track > div strong { color: #94a3b8; font-size: 11px; letter-spacing: .1em; }
+.growth-phase-track > div.is-complete { border-color: rgba(134, 239, 172, .3); }
+.growth-phase-track > div.is-complete strong { color: #86efac; }
+.growth-phase-track > div.is-current { border-color: rgba(214, 168, 75, .55); background: rgba(214, 168, 75, .1); }
+.growth-phase-track > div.is-current strong { color: #f5d58b; }
+.growth-phase-description { margin: 0; color: #cbd5e1; font-size: 13px; line-height: 1.6; }
+.growth-phase-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.growth-phase-gate {
+  display: grid;
+  gap: 10px;
+  padding: 15px;
+  border: 1px solid rgba(148, 163, 184, .15);
+  border-radius: 12px;
+  background: rgba(2, 6, 23, .34);
+}
+.growth-phase-gate > strong { color: #f5d58b; font-size: 10px; letter-spacing: .12em; }
+.growth-phase-gate p { margin: 0; color: #cbd5e1; font-size: 12px; line-height: 1.55; }
+.growth-phase-gate ul { display: grid; gap: 7px; margin: 0; padding-left: 18px; color: #fda4af; font-size: 11px; line-height: 1.5; }
+.growth-phase-gate button {
+  min-height: 44px;
+  border: 1px solid rgba(214, 168, 75, .5);
+  border-radius: 10px;
+  background: linear-gradient(90deg, #854d0e, #78350f);
+  color: #fff7ed;
+  font-weight: 800;
+  letter-spacing: .08em;
+  cursor: pointer;
+}
+.growth-phase-gate button:disabled { opacity: .55; cursor: wait; }
+.growth-phase-history { display: grid; gap: 6px; padding-top: 4px; }
+.growth-phase-history small { color: #94a3b8; font-size: 9px; letter-spacing: .12em; }
+.growth-phase-history p { margin: 0; color: #cbd5e1; font-size: 11px; }
+.growth-phase-message { margin: 0; color: #bae6fd; font-size: 12px; line-height: 1.5; }
+
+@media (max-width: 700px) {
+  .growth-phase-panel { padding: 15px; }
+  .growth-phase-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .growth-phase-track > div { padding: 10px 8px; }
+  .growth-phase-track > div strong { font-size: 9px; }
+}
