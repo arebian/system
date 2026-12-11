@@ -25,7 +25,7 @@ function logSafeReviewDiagnostic(event: string, details: Record<string, unknown>
 async function reasonAboutProof({ snapshot, proof, apiKey, model, imageUrl, fetcher }: any) {
   if (!apiKey) {
     logSafeReviewDiagnostic("provider_not_configured", { reason: "OPENAI_API_KEY_MISSING" });
-    throw new PublicFailure("GROWTH_MENTOR_UNAVAILABLE", 503);
+    throw new PublicFailure("REVIEW_UNAVAILABLE", 503);
   }
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 24000);
@@ -122,7 +122,7 @@ async function reasonAboutGrowthReview({ reflection, evidence, apiKey, model, fe
   } catch (error: any) {
     if (error instanceof PublicFailure) throw error;
     logSafeReviewDiagnostic("growth_review_failed", { error_name: String(error?.name || "UNKNOWN_ERROR").slice(0, 80) });
-    throw new PublicFailure("REVIEW_UNAVAILABLE", 503);
+    throw new PublicFailure("GROWTH_MENTOR_UNAVAILABLE", 503);
   } finally {
     clearTimeout(timeout);
   }
