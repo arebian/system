@@ -205,7 +205,7 @@ export async function handleLivingSystemAction({ action, payload, userId, client
     }
     if (action === "submit_growth_review") {
       const weekStart = String(payload.week_start || "").trim();
-      if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(weekStart)) throw new PublicFailure("GROWTH_WEEK_INVALID");
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(weekStart)) throw new PublicFailure("GROWTH_WEEK_INVALID");
       const reflection = normalizeGrowthReflection(payload.reflection);
       if (reflection.accomplishments.length < 12 || reflection.next_focus.length < 8) {
         throw new PublicFailure("GROWTH_REFLECTION_INCOMPLETE");
