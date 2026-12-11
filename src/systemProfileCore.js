@@ -249,6 +249,11 @@ export function normalizeProfile(profile) {
     // attributes, timers or quest outcomes.
     foundationScan,
 
+    capabilityProfiles:
+      profile?.capabilityProfiles && typeof profile.capabilityProfiles === "object" && !Array.isArray(profile.capabilityProfiles)
+        ? profile.capabilityProfiles
+        : {},
+
     archiveFallback:
       profile?.archiveFallback &&
       typeof profile.archiveFallback ===
