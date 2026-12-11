@@ -32,6 +32,7 @@ import "./styles/stability.css";
 const MageArchive = React.lazy(() => import("./MageArchive.jsx").then(m => ({ default: React.memo(m.MageArchive || m.default) })));
 const SystemIntelligenceFloat = React.lazy(() => import("./SystemIntelligenceFloat.jsx").then(m => ({ default: m.SystemIntelligenceFloat || m.default })));
 const ClassSpecial = React.lazy(() => import("./ClassSpecial.jsx").then(m => ({ default: React.memo(m.ClassSpecial || m.default) })));
+const GrowthReport = React.lazy(() => import("./GrowthReport.jsx"));
 const TrainingView = React.memo(Training);
 const ClassTrainingView = React.memo(ClassTraining);
 function useStableHandler(handler) {
@@ -2335,6 +2336,7 @@ export function Navigation({
         ["training", "✦", "TRAINING"],
         ["class-training", "✧", "CLASS SPECIAL"],
         ["fuel", "◒", "FUEL SYSTEM"],
+        ["growth", "✧", "PROOF OF GROWTH"],
       ],
     },
     {
@@ -19391,6 +19393,14 @@ export function SystemGame() {
         )}
 
         {tab === "pillars" && <PillarsPage />}
+
+        {tab === "growth" && (
+          <SectionBoundary area="GROWTH_REPORT">
+            <React.Suspense fallback={<div className="system-loading" role="status"><i/>Preparing your Growth Report…</div>}>
+              <GrowthReport />
+            </React.Suspense>
+          </SectionBoundary>
+        )}
 
         <div
           className={
