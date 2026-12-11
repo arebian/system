@@ -308,7 +308,7 @@ on conflict (code) do update set
   xp_reward = excluded.xp_reward,
   proof_type = excluded.proof_type,
   safety_notes = excluded.safety_notes,
-  metadata = coalesce(public.quest_task_library.metadata, '{}'::jsonb) || excluded.metadata,
+  metadata = coalesce(quest_task_library.metadata, '{}'::jsonb) || excluded.metadata,
   updated_at = now();
 
 -- Server-side enforcement mirrors the client selector. A modified client cannot
