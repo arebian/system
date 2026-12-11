@@ -220,7 +220,9 @@ try {
     body: { action: "propose_quest_objectives", payload: { user_quest_id: beginnerQuestId, task_ids: advancedTaskIds } },
   });
   assert.ok(beginnerProposal.error, "A beginner at the same E-rank must not be assigned advanced objectives");
-  assert.match(String(beginnerProposal.error.message || beginnerProposal.error), /TASK_CAPABILITY_REQUIREMENT_NOT_MET/);
+  let beginnerErrorBody = null;
+  try { beginnerErrorBody = await beginnerProposal.error.context?.json(); } catch { /* Use the public error message fallback. */ }
+  assert.match(String(beginnerErrorBody?.error || beginnerProposal.error.message || beginnerProposal.error), /TASK_CAPABILITY_REQUIREMENT_NOT_MET/);
 
   const today = new Date();
   today.setUTCHours(0, 0, 0, 0);
