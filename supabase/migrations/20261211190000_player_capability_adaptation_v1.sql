@@ -130,6 +130,7 @@ set min_level = 1,
     metadata = coalesce(metadata, '{}'::jsonb) || jsonb_build_object(
       'capability_domain','PHYSICAL',
       'minimum_capability_band','BEGINNER',
+      'maximum_capability_band','NOVICE',
       'minimum_readiness_score',0,
       'equipment_required',jsonb_build_array('BODYWEIGHT','HOME','GYM','OUTDOOR')
     ),
@@ -141,6 +142,7 @@ set min_level = 1,
     metadata = coalesce(metadata, '{}'::jsonb) || jsonb_build_object(
       'capability_domain','PHYSICAL',
       'minimum_capability_band','NOVICE',
+      'maximum_capability_band','INTERMEDIATE',
       'minimum_readiness_score',32,
       'equipment_required',jsonb_build_array('BODYWEIGHT','HOME','GYM','OUTDOOR')
     ),
@@ -152,6 +154,7 @@ set min_level = 1,
     metadata = coalesce(metadata, '{}'::jsonb) || jsonb_build_object(
       'capability_domain','PHYSICAL',
       'minimum_capability_band','INTERMEDIATE',
+      'maximum_capability_band','ADVANCED',
       'minimum_readiness_score',48,
       'equipment_required',jsonb_build_array('BODYWEIGHT','HOME','GYM')
     ),
@@ -178,7 +181,7 @@ values
   'Complete your established strength programme: 3–4 working sets of 6–10 controlled repetitions across 2–4 familiar movements, at a challenging but technically clean effort with about two good repetitions left in reserve. Record movements, sets, repetitions and load. Do not test a one-repetition maximum or train through pain.',
   'PHYSICAL','HARD',35,1,30,'METRIC',
   'Only use movements and equipment you already know how to perform safely. Stop if you experience pain, dizziness or unusual symptoms. Do not attempt maximal lifts.',
-  jsonb_build_object('capability_domain','PHYSICAL','minimum_capability_band','ADVANCED','minimum_readiness_score',68,'equipment_required',jsonb_build_array('HOME','GYM'),'progression_type','CONTROLLED_VOLUME')
+  jsonb_build_object('capability_domain','PHYSICAL','minimum_capability_band','ADVANCED','maximum_capability_band','EXPERT','minimum_readiness_score',68,'equipment_required',jsonb_build_array('HOME','GYM'),'progression_type','CONTROLLED_VOLUME')
 ),
 (
   'PHYSICAL_CONDITIONING_ADVANCED',
@@ -194,7 +197,7 @@ values
   'Follow the relevant session in your established training programme. Record the planned and completed work, including exercises, sets, repetitions, load or distance, and perceived effort. Stay within the programme; do not add unplanned volume or attempt maximal lifts.',
   'PHYSICAL','ELITE',40,1,35,'METRIC',
   'Requires an established training programme and appropriate equipment. Follow your existing recovery plan and do not train through pain or illness.',
-  jsonb_build_object('capability_domain','PHYSICAL','minimum_capability_band','EXPERT','minimum_readiness_score',85,'equipment_required',jsonb_build_array('GYM'),'progression_type','PROGRAMMED_PERFORMANCE')
+  jsonb_build_object('capability_domain','PHYSICAL','minimum_capability_band','EXPERT','maximum_capability_band','EXPERT','minimum_readiness_score',85,'equipment_required',jsonb_build_array('GYM'),'progression_type','PROGRAMMED_PERFORMANCE')
 )
 on conflict (code) do update set
   title = excluded.title,
@@ -234,6 +237,7 @@ declare
   v_domain text;
   v_player_band text;
   v_minimum_band text;
+  v_maximum_band text;
   v_player_readiness integer;
   v_minimum_readiness integer;
   v_equipment text;
@@ -285,7 +289,9 @@ begin
     v_domain := upper(coalesce(v_task.metadata->>'capability_domain', v_task.pillar, 'DISCIPLINE'));
     v_player_band := system_private.player_capability_band(v_profile_data, v_domain);
     v_minimum_band := upper(coalesce(v_task.metadata->>'minimum_capability_band','BEGINNER'));
-    if system_private.capability_band_rank(v_player_band) < system_private.capability_band_rank(v_minimum_band) then
+    v_maximum_band := upper(coalesce(v_task.metadata->>'maximum_capability_band','EXPERT'));
+    if system_private.capability_band_rank(v_player_band) < system_private.capability_band_rank(v_minimum_band)
+       or system_private.capability_band_rank(v_player_band) > system_private.capability_band_rank(v_maximum_band) then
       raise exception 'TASK_CAPABILITY_REQUIREMENT_NOT_MET';
     end if;
 
