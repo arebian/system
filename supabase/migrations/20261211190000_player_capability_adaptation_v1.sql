@@ -512,3 +512,152 @@ $function$;
 
 revoke all on function public.system_capability_context_v1() from public, anon;
 grant execute on function public.system_capability_context_v1() to authenticated;
+
+
+-- Extend capability metadata to every existing identity pillar. These task
+-- gates replace player-rank gates: capability and evidence decide suitability.
+update public.quest_task_library
+set min_level = 1,
+    metadata = coalesce(metadata, '{}'::jsonb) || jsonb_build_object(
+      'capability_domain', case pillar
+        when 'INTELLECT' then 'LEARNING'
+        when 'MENTAL' then 'RESILIENCE'
+        when 'WEALTH' then 'INDEPENDENCE'
+        when 'SPIRITUAL' then 'CHARACTER'
+        else pillar
+      end,
+      'minimum_capability_band', case difficulty
+        when 'EASY' then 'BEGINNER'
+        when 'NORMAL' then 'NOVICE'
+        when 'HARD' then 'ADVANCED'
+        else 'EXPERT'
+      end,
+      'maximum_capability_band', case difficulty
+        when 'EASY' then 'NOVICE'
+        when 'NORMAL' then 'INTERMEDIATE'
+        when 'HARD' then 'ADVANCED'
+        else 'EXPERT'
+      end,
+      'minimum_readiness_score', case difficulty
+        when 'EASY' then 0
+        when 'NORMAL' then 32
+        when 'HARD' then 68
+        else 85
+      end
+    ),
+    updated_at = now()
+where pillar in ('DISCIPLINE','INTELLECT','MENTAL','SOCIAL','SPIRITUAL','WEALTH');
+
+-- Advanced and expert work is available at E-rank when domain capability,
+-- readiness and evidence support it. Rank remains a separate progression path.
+insert into public.quest_task_library
+  (code,title,objective,pillar,difficulty,duration_minutes,min_level,xp_reward,proof_type,safety_notes,metadata)
+values
+(
+  'DISCIPLINE_SYSTEM_AUDIT_ADVANCED',
+  'AUDIT YOUR EXECUTION SYSTEM',
+  'Review the last 14 days of commitments. Identify the three most repeated execution failures, find their triggers, redesign one daily process, and run that process for the next three days. Record the original pattern, the change and the observed result.',
+  'DISCIPLINE','HARD',35,1,30,'METRIC',
+  'Use a realistic workload. Do not add commitments that compromise sleep, safety or existing responsibilities.',
+  jsonb_build_object('capability_domain','DISCIPLINE','minimum_capability_band','ADVANCED','maximum_capability_band','EXPERT','minimum_readiness_score',68,'progression_type','PROCESS_IMPROVEMENT')
+),
+(
+  'DISCIPLINE_EXECUTION_SYSTEM_EXPERT',
+  'BUILD A REPEATABLE EXECUTION SYSTEM',
+  'Design a weekly execution system for one meaningful responsibility. Define the outcome, milestones, daily start trigger, review point and fallback for disruptions. Run the first review and record what the evidence says should change.',
+  'DISCIPLINE','ELITE',45,1,35,'METRIC',
+  'Keep the system small enough to sustain alongside existing responsibilities.',
+  jsonb_build_object('capability_domain','DISCIPLINE','minimum_capability_band','EXPERT','maximum_capability_band','EXPERT','minimum_readiness_score',85,'progression_type','SYSTEM_DESIGN')
+),
+(
+  'INTELLECT_APPLIED_SYNTHESIS_ADVANCED',
+  'SYNTHESIZE AND APPLY THREE IDEAS',
+  'Study three credible sources on one useful question. Compare their claims, identify what agrees and conflicts, write a concise synthesis, and apply one conclusion to a real task or decision. Record the sources and the outcome.',
+  'INTELLECT','HARD',40,1,30,'METRIC',
+  'Distinguish evidence from opinion and record source links or titles.',
+  jsonb_build_object('capability_domain','LEARNING','minimum_capability_band','ADVANCED','maximum_capability_band','EXPERT','minimum_readiness_score',68,'progression_type','APPLIED_SYNTHESIS')
+),
+(
+  'INTELLECT_RESEARCH_PROJECT_EXPERT',
+  'COMPLETE A SMALL RESEARCH PROJECT',
+  'Define one answerable question, compare at least four credible sources, test one important claim where practical, and produce a short evidence-based brief with conclusions, limitations and one real-world application. Record the finished brief.',
+  'INTELLECT','ELITE',60,1,35,'METRIC',
+  'Do not present unverified claims as facts. Clearly label uncertainty and source limitations.',
+  jsonb_build_object('capability_domain','LEARNING','minimum_capability_band','EXPERT','maximum_capability_band','EXPERT','minimum_readiness_score',85,'progression_type','RESEARCH_SYNTHESIS')
+),
+(
+  'MENTAL_RESILIENCE_PROTOCOL_ADVANCED',
+  'PRACTISE A RESILIENCE RESPONSE',
+  'Choose one manageable, non-dangerous challenge you have been postponing. Define the next useful action, a calm response to the most likely obstacle, and a recovery step afterward. Complete the action and record what happened.',
+  'MENTAL','HARD',30,1,30,'METRIC',
+  'Choose a safe, proportionate challenge. Do not use this task to confront unsafe people or situations.',
+  jsonb_build_object('capability_domain','RESILIENCE','minimum_capability_band','ADVANCED','maximum_capability_band','EXPERT','minimum_readiness_score',68,'progression_type','RESILIENCE_PRACTICE')
+),
+(
+  'MENTAL_ADAPTIVE_RESPONSE_EXPERT',
+  'DESIGN AND TEST AN ADAPTIVE RESPONSE',
+  'Review a recurring but manageable setback. Map the trigger, your usual response, the consequence and a better response. Test the revised response in a safe real situation, then record the result and the next adjustment.',
+  'MENTAL','ELITE',45,1,35,'METRIC',
+  'This is a practical reflection exercise, not mental-health treatment. Seek qualified support for persistent distress or unsafe situations.',
+  jsonb_build_object('capability_domain','RESILIENCE','minimum_capability_band','EXPERT','maximum_capability_band','EXPERT','minimum_readiness_score',85,'progression_type','ADAPTIVE_RESPONSE')
+),
+(
+  'SOCIAL_DIFFICULT_CONVERSATION_ADVANCED',
+  'PREPARE AND HOLD A CLEAR CONVERSATION',
+  'Prepare one respectful conversation that requires clarity or a boundary. Write the outcome you want, the facts you need to communicate, the other person's likely perspective and one question you will ask. Have the conversation if it is safe and appropriate, then record what you learned.',
+  'SOCIAL','HARD',35,1,30,'METRIC',
+  'Do not initiate a conversation that could place you or another person at risk. Choose a safer channel or seek support when needed.',
+  jsonb_build_object('capability_domain','SOCIAL','minimum_capability_band','ADVANCED','maximum_capability_band','EXPERT','minimum_readiness_score',68,'progression_type','COMMUNICATION_MASTERY')
+),
+(
+  'SOCIAL_FACILITATION_EXPERT',
+  'FACILITATE A SHARED DECISION',
+  'Help a small group reach a clear decision on a real, appropriate topic. Invite each perspective, summarize areas of agreement and disagreement, clarify the decision criteria, and record the agreed next action and owner.',
+  'SOCIAL','ELITE',45,1,35,'METRIC',
+  'Respect consent and authority. Do not present yourself as the decision-maker when that responsibility belongs to someone else.',
+  jsonb_build_object('capability_domain','SOCIAL','minimum_capability_band','EXPERT','maximum_capability_band','EXPERT','minimum_readiness_score',85,'progression_type','GROUP_FACILITATION')
+),
+(
+  'WEALTH_OFFER_VALIDATION_ADVANCED',
+  'TEST A REAL-WORLD OFFER',
+  'Choose one product or service offer you can legitimately provide. State the customer problem, the promised outcome, the price or terms, and one clear way to collect feedback. Show the offer to a relevant person and record their response and the next improvement.',
+  'WEALTH','HARD',40,1,30,'METRIC',
+  'Be honest about what you can deliver. Do not promise financial returns or spend money you cannot afford to lose.',
+  jsonb_build_object('capability_domain','INDEPENDENCE','minimum_capability_band','ADVANCED','maximum_capability_band','EXPERT','minimum_readiness_score',68,'progression_type','OFFER_VALIDATION')
+),
+(
+  'WEALTH_REVENUE_SYSTEM_EXPERT',
+  'BUILD A MEASURABLE VALUE SYSTEM',
+  'Map one legitimate value-creation process from customer need to delivery and feedback. Define the inputs, steps, cost, outcome and one quality measure. Run a small test and record actual results, constraints and the next experiment.',
+  'WEALTH','ELITE',60,1,35,'METRIC',
+  'Use only affordable, reversible tests. This task does not recommend investments, borrowing or speculative financial activity.',
+  jsonb_build_object('capability_domain','INDEPENDENCE','minimum_capability_band','EXPERT','maximum_capability_band','EXPERT','minimum_readiness_score',85,'progression_type','VALUE_SYSTEM')
+),
+(
+  'SPIRITUAL_VALUES_IN_ACTION_ADVANCED',
+  'PUT A CORE VALUE INTO ACTION',
+  'Choose one value that matters to you. Define a specific action that expresses it, complete the action in a way that respects other people, and reflect on the difference between your intention and what you actually did.',
+  'SPIRITUAL','HARD',30,1,30,'NOTE',
+  'The task is personal and non-prescriptive. Choose values and actions freely; no belief or affiliation is required.',
+  jsonb_build_object('capability_domain','CHARACTER','minimum_capability_band','ADVANCED','maximum_capability_band','EXPERT','minimum_readiness_score',68,'progression_type','VALUES_IN_ACTION')
+),
+(
+  'SPIRITUAL_SERVICE_PROJECT_EXPERT',
+  'COMPLETE A PRACTICAL SERVICE PROJECT',
+  'Identify a genuine need in a community or shared environment. Agree on a useful contribution, plan the smallest safe action, complete it with appropriate permission, and record the outcome and what you would improve.',
+  'SPIRITUAL','ELITE',60,1,35,'METRIC',
+  'Respect consent, privacy, safety and local rules. Do not publish another person's personal details without permission.',
+  jsonb_build_object('capability_domain','CHARACTER','minimum_capability_band','EXPERT','maximum_capability_band','EXPERT','minimum_readiness_score',85,'progression_type','SERVICE_PROJECT')
+)
+on conflict (code) do update set
+  title = excluded.title,
+  objective = excluded.objective,
+  pillar = excluded.pillar,
+  difficulty = excluded.difficulty,
+  duration_minutes = excluded.duration_minutes,
+  min_level = excluded.min_level,
+  xp_reward = excluded.xp_reward,
+  proof_type = excluded.proof_type,
+  safety_notes = excluded.safety_notes,
+  metadata = coalesce(public.quest_task_library.metadata, '{}'::jsonb) || excluded.metadata,
+  updated_at = now();
