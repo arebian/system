@@ -25,12 +25,12 @@ test("Physical recommendations are filtered and ranked by capability, not player
     {
       id: "beginner", code: "MOVE_FOUNDATION", title: "FOUNDATION MOVEMENT",
       pillar: "PHYSICAL", difficulty: "EASY", min_level: 1, proof_type: "HONOR",
-      metadata: { capability_domain: "PHYSICAL", minimum_capability_band: "BEGINNER" },
+      metadata: { capability_domain: "PHYSICAL", minimum_capability_band: "BEGINNER", maximum_capability_band: "NOVICE" },
     },
     {
       id: "advanced", code: "PROGRESSIVE_STRENGTH", title: "PROGRESSIVE STRENGTH",
       pillar: "PHYSICAL", difficulty: "HARD", min_level: 1, proof_type: "METRIC",
-      metadata: { capability_domain: "PHYSICAL", minimum_capability_band: "ADVANCED", minimum_readiness_score: 68, equipment_required: ["GYM"] },
+      metadata: { capability_domain: "PHYSICAL", minimum_capability_band: "ADVANCED", maximum_capability_band: "EXPERT", minimum_readiness_score: 68, equipment_required: ["GYM"] },
     },
   ];
   const identity = { primary: "DISCIPLINE", secondary: [] };
@@ -41,7 +41,7 @@ test("Physical recommendations are filtered and ranked by capability, not player
   const experiencedPicks = objectives.recommendQuestObjectives(tasks, identity, experienced, 3, "PHYSICAL", NOW);
 
   assert.deepEqual(beginnerPicks.map(task => task.id), ["beginner"]);
-  assert.deepEqual(experiencedPicks.map(task => task.id), ["advanced", "beginner"]);
+  assert.deepEqual(experiencedPicks.map(task => task.id), ["advanced"]);
   assert.match(experiencedPicks[0].recommendationReason, /advanced physical capability/i);
 });
 
