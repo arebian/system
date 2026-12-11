@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { fetchGrowthReviewContext } from "./systemCloud.js";
+import { fetchGrowthReviewContext, fetchJourneyPhaseContext, advanceJourneyPhase } from "./systemCloud.js";
 import { fetchGrowthReviewHistory, submitGrowthReviewOnBackend } from "./systemLivingApi.js";
 import "./styles/growth-report.css";
 
@@ -45,6 +45,9 @@ function FeedbackList({ title, items, empty }) {
 export default function GrowthReport() {
   const weekStart = useMemo(() => localMondayKey(), []);
   const [context, setContext] = useState(null);
+  const [phaseContext, setPhaseContext] = useState(null);
+  const [phaseBusy, setPhaseBusy] = useState(false);
+  const [phaseMessage, setPhaseMessage] = useState("");
   const [history, setHistory] = useState([]);
   const [review, setReview] = useState(null);
   const [reflection, setReflection] = useState({
@@ -62,12 +65,14 @@ export default function GrowthReport() {
     setLoading(true);
     setMessage("");
     try {
-      const [evidence, rows] = await Promise.all([
+      const [evidence, rows, phase] = await Promise.all([
         fetchGrowthReviewContext(weekStart),
         fetchGrowthReviewHistory(),
+        fetchJourneyPhaseContext(),
       ]);
       const saved = Array.isArray(rows) ? rows : [];
       setContext(evidence);
+      setPhaseContext(phase);
       setHistory(saved);
       setReview(saved.find(item => item.week_start === weekStart) || null);
     } catch (error) {
@@ -78,6 +83,26 @@ export default function GrowthReport() {
   }, [weekStart]);
 
   useEffect(() => { void load(); }, [load]);
+
+  const advancePhase = async () => {
+    if (phaseBusy || !phaseContext?.eligible || !phaseContext?.next_phase) return;
+    setPhaseBusy(true);
+    setPhaseMessage("");
+    try {
+      const result = await advanceJourneyPhase(phaseContext.next_phase);
+      const refreshed = result?.context || await fetchJourneyPhaseContext();
+      setPhaseContext(refreshed);
+      setPhaseMessage("Phase advanced. The next stage begins now; your rank, class and existing progress remain unchanged.");
+    } catch (error) {
+      const code = String(error?.message || "");
+      setPhaseMessage(code.includes("JOURNEY_PHASE_REQUIREMENTS_NOT_MET")
+        ? "The server could not confirm every requirement. Refresh the evidence and review what remains."
+        : error?.message || "JOURNEY_PHASE_ADVANCEMENT_FAILED");
+      try { setPhaseContext(await fetchJourneyPhaseContext()); } catch { /* Keep the last confirmed phase context. */ }
+    } finally {
+      setPhaseBusy(false);
+    }
+  };
 
   const updateReflection = (key, value) => {
     setReflection(current => ({ ...current, [key]: value }));
@@ -142,10 +167,73 @@ export default function GrowthReport() {
             <p className="growth-evidence-note">These counts describe recorded activity. They do not independently prove effort, character, confidence or the quality of every action.</p>
           </section>
 
+          <section className="growth-phase-panel">
+            <div className="growth-panel-heading">
+              <div><small>02 // THE LONG-TERM JOURNEY</small><h3>REBUILD → DEVELOP → MASTER</h3></div>
+              <span>{phaseContext?.current_phase || "REBUILD"} PHASE</span>
+            </div>
+            <div className="growth-phase-track">
+              {["REBUILD", "DEVELOP", "MASTER"].map((phase, index) => {
+                const order = { REBUILD: 0, DEVELOP: 1, MASTER: 2 };
+                const current = order[phaseContext?.current_phase || "REBUILD"] ?? 0;
+                return (
+                  <div key={phase} className={index < current ? "is-complete" : index === current ? "is-current" : ""}>
+                    <span>0{index + 1}</span>
+                    <strong>{phase}</strong>
+                  </div>
+                );
+              })}
+            </div>
+            <p className="growth-phase-description">
+              {phaseContext?.current_phase === "MASTER"
+                ? "You have reached MASTER. The standard now is to sustain your habits, keep collecting evidence and continue refining your capabilities."
+                : phaseContext?.current_phase === "DEVELOP"
+                  ? "You have rebuilt consistency. DEVELOP is about stronger skills, wider responsibility and repeatable real-world results."
+                  : "REBUILD is the foundation. Establish reliable routines, complete the work you commit to and prove consistency outside the app."}
+            </p>
+            <div className="growth-phase-metrics">
+              <EvidenceMetric label="APPROVED OBJECTIVES" value={phaseContext?.evidence?.completed_objectives} detail={phaseContext?.window_days === 90 ? "last 90 days" : "last 28 days"} />
+              <EvidenceMetric label="COMPLETED QUESTS" value={phaseContext?.evidence?.completed_quests} detail={(phaseContext?.evidence?.assigned_quests || 0) + " assigned"} />
+              <EvidenceMetric label="COMPLETION RATE" value={(phaseContext?.evidence?.completion_rate_percent || 0) + "%"} detail="parent quests" />
+              <EvidenceMetric label="GROWTH REVIEWS" value={phaseContext?.evidence?.growth_reviews} detail="player reflection records" />
+              <EvidenceMetric label="ACTIVE PILLARS" value={phaseContext?.evidence?.active_pillars} detail="with approved evidence" />
+              <EvidenceMetric label="INTERMEDIATE DOMAINS" value={phaseContext?.evidence?.intermediate_capability_domains} detail="capability, not player rank" />
+            </div>
+            {phaseContext?.current_phase !== "MASTER" && (
+              <div className="growth-phase-gate">
+                {phaseContext?.eligible ? (
+                  <>
+                    <p>Requirements met. Review the evidence, then choose to advance. This changes your journey phase only; it does not award XP or change your rank.</p>
+                    <button type="button" disabled={phaseBusy} onClick={advancePhase}>
+                      {phaseBusy ? "VERIFYING PHASE…" : "ADVANCE TO " + phaseContext.next_phase}
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <strong>THE NEXT PHASE IS EARNED, NOT AUTOMATIC.</strong>
+                    <p>{phaseContext?.next_phase ? "To reach " + phaseContext.next_phase + ", complete the remaining evidence requirements:" : "Journey phase information is loading."}</p>
+                    <ul>
+                      {(phaseContext?.missing_requirements || []).map((item, index) => <li key={index}>{item}</li>)}
+                    </ul>
+                  </>
+                )}
+              </div>
+            )}
+            {Array.isArray(phaseContext?.history) && phaseContext.history.length > 0 && (
+              <div className="growth-phase-history">
+                <small>PHASE HISTORY</small>
+                {phaseContext.history.map((item, index) => (
+                  <p key={index}>{item.previous_phase} → {item.new_phase} · {new Date(item.created_at).toLocaleDateString()}</p>
+                ))}
+              </div>
+            )}
+            {phaseMessage && <p className="growth-phase-message" role="status">{phaseMessage}</p>}
+          </section>
+
           {review ? (
             <section className="growth-mentor-panel">
               <div className="growth-panel-heading">
-                <div><small>02 // MENTOR PROTOCOL</small><h3>WEEKLY ASSESSMENT</h3></div>
+                <div><small>03 // MENTOR PROTOCOL</small><h3>WEEKLY ASSESSMENT</h3></div>
                 <span className="growth-reviewed-status">REVIEWED</span>
               </div>
               <p className="growth-mentor-summary">{feedback.summary || "Your weekly review has been recorded."}</p>
@@ -187,7 +275,7 @@ export default function GrowthReport() {
           ) : (
             <section className="growth-reflection-panel">
               <div className="growth-panel-heading">
-                <div><small>02 // PLAYER ASSESSMENT</small><h3>THE WEEKLY REALITY CHECK</h3></div>
+                <div><small>03 // PLAYER ASSESSMENT</small><h3>THE WEEKLY REALITY CHECK</h3></div>
                 <span>5–7 MINUTES</span>
               </div>
               <p className="growth-reflection-intro">Be honest, not impressive. The mentor compares your reflection with recorded activity and recommends practical next steps.</p>
@@ -221,7 +309,7 @@ export default function GrowthReport() {
 
           {history.length > 1 && (
             <section className="growth-history-panel">
-              <div className="growth-panel-heading"><div><small>03 // LONG-TERM RECORD</small><h3>PREVIOUS REVIEWS</h3></div></div>
+              <div className="growth-panel-heading"><div><small>04 // LONG-TERM RECORD</small><h3>PREVIOUS REVIEWS</h3></div></div>
               <div className="growth-history-list">
                 {history.filter(item => item.week_start !== weekStart).slice(0, 6).map(item => (
                   <article key={item.id}>
