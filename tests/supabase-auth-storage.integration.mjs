@@ -179,6 +179,28 @@ try {
   assert.ok(Array.isArray(taskLibrary.data), "Authenticated player can read the curated objective library");
 
   const bandRank = { BEGINNER: 1, NOVICE: 2, INTERMEDIATE: 3, ADVANCED: 4, EXPERT: 5 };
+  const allPillars = ["DISCIPLINE", "PHYSICAL", "MENTAL", "INTELLECT", "SOCIAL", "SPIRITUAL", "WEALTH"];
+  const fullTaskLibrary = await first.client.from("quest_task_library")
+    .select("id,pillar,min_level,metadata").eq("active", true).in("pillar", allPillars);
+  assert.ifError(fullTaskLibrary.error);
+  const readinessByBand = { BEGINNER: 31, NOVICE: 47, INTERMEDIATE: 67, ADVANCED: 84, EXPERT: 100 };
+  for (const pillar of allPillars) {
+    const pillarTasks = fullTaskLibrary.data.filter(task => task.pillar === pillar);
+    assert.ok(pillarTasks.length >= 3, pillar + " must have a usable task catalogue");
+    assert.ok(pillarTasks.every(task => Number(task.min_level) === 1),
+      pillar + " must not use player rank as a substitute for capability");
+    for (const [band, rank] of Object.entries(bandRank)) {
+      const available = pillarTasks.filter(task => {
+        const metadata = task.metadata || {};
+        const minimum = bandRank[String(metadata.minimum_capability_band || "BEGINNER").toUpperCase()] || 1;
+        const maximum = bandRank[String(metadata.maximum_capability_band || "EXPERT").toUpperCase()] || 5;
+        const readiness = Number(metadata.minimum_readiness_score || 0);
+        return minimum <= rank && maximum >= rank && readiness <= readinessByBand[band];
+      });
+      assert.ok(available.length >= 3, pillar + " must offer at least three " + band + " objectives");
+    }
+  }
+
   const advancedCandidates = taskLibrary.data.filter(task => {
     const metadata = task.metadata || {};
     const minimum = bandRank[String(metadata.minimum_capability_band || "BEGINNER").toUpperCase()] || 1;
