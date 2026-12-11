@@ -8,11 +8,12 @@ create or replace function system_private.player_capability_readiness(
 )
 returns integer
 language plpgsql
-immutable
+stable
 set search_path = ''
 as $function$
 declare
   v_domain text := upper(coalesce(p_domain, ''));
+  v_user uuid := auth.uid();
   v_raw_score text;
   v_score numeric;
   v_experience text;
@@ -21,6 +22,9 @@ declare
   v_streak numeric;
   v_records integer := 0;
   v_mastered integer := 0;
+  v_assigned integer := 0;
+  v_completed integer := 0;
+  v_pillar text;
 begin
   v_raw_score := coalesce(
     p_profile_data #>> array['capabilityProfiles', v_domain, 'readiness_score'],
@@ -49,25 +53,69 @@ begin
       end)
     );
   elsif v_domain = 'DISCIPLINE' then
-    v_raw_score := coalesce(p_profile_data->>'recentCompletionRate', p_profile_data->>'completionRate', '');
-    v_completion := case when v_raw_score ~ '^-?[0-9]+(\.[0-9]+)?$' then v_raw_score::numeric else 25 end;
-    v_raw_score := coalesce(p_profile_data->>'streak', '');
-    v_streak := case when v_raw_score ~ '^-?[0-9]+(\.[0-9]+)?$' then v_raw_score::numeric else 0 end;
+    if v_user is not null then
+      select count(*)::integer,
+             count(*) filter (where status = 'COMPLETED')::integer
+      into v_assigned, v_completed
+      from public.user_quests
+      where user_id = v_user
+        and assigned_for >= current_date - 27
+        and assigned_for <= current_date;
+    end if;
+    if v_assigned > 0 then
+      v_completion := (v_completed::numeric / v_assigned::numeric) * 100;
+    else
+      v_raw_score := coalesce(p_profile_data->>'recentCompletionRate', p_profile_data->>'completionRate', '');
+      v_completion := case when v_raw_score ~ '^-?[0-9]+(\.[0-9]+)?$' then v_raw_score::numeric else 25 end;
+    end if;
+    if v_user is not null then
+      select coalesce(streak, 0)::numeric into v_streak
+      from public.profiles where id = v_user;
+    end if;
+    if v_streak is null then
+      v_raw_score := coalesce(p_profile_data->>'streak', '');
+      v_streak := case when v_raw_score ~ '^-?[0-9]+(\.[0-9]+)?$' then v_raw_score::numeric else 0 end;
+    end if;
     v_score := greatest(0, least(100, v_completion * 0.9 + greatest(0, least(10, v_streak))));
     return round(v_score)::integer;
   elsif v_domain = 'LEARNING' then
-    v_records := case when jsonb_typeof(p_profile_data->'masteryLogs') = 'array'
-      then jsonb_array_length(p_profile_data->'masteryLogs') else 0 end;
-    select count(*)::integer into v_mastered
-    from jsonb_array_elements(
-      case when jsonb_typeof(p_profile_data->'userSkills') = 'array'
-        then p_profile_data->'userSkills' else '[]'::jsonb end
-    ) as skills(skill)
-    where upper(coalesce(skill->>'status', '')) = 'MASTERED';
+    if v_user is not null then
+      select count(*)::integer into v_records
+      from public.learning_records
+      where user_id = v_user and created_at >= now() - interval '28 days';
+      select count(*)::integer into v_mastered
+      from public.user_skills
+      where user_id = v_user and status = 'MASTERED';
+    else
+      v_records := case when jsonb_typeof(p_profile_data->'masteryLogs') = 'array'
+        then jsonb_array_length(p_profile_data->'masteryLogs') else 0 end;
+      select count(*)::integer into v_mastered
+      from jsonb_array_elements(
+        case when jsonb_typeof(p_profile_data->'userSkills') = 'array'
+          then p_profile_data->'userSkills' else '[]'::jsonb end
+      ) as skills(skill)
+      where upper(coalesce(skill->>'status', '')) = 'MASTERED';
+    end if;
     return least(100, 25 + least(35, v_records * 5) + least(40, v_mastered * 10));
   else
-    v_records := case when jsonb_typeof(p_profile_data #> array['capabilityEvidence', v_domain]) = 'array'
-      then jsonb_array_length(p_profile_data #> array['capabilityEvidence', v_domain]) else 0 end;
+    v_pillar := case v_domain
+      when 'RESILIENCE' then 'MENTAL'
+      when 'INDEPENDENCE' then 'WEALTH'
+      when 'CHARACTER' then 'SPIRITUAL'
+      else v_domain
+    end;
+    if v_user is not null then
+      select count(*)::integer into v_records
+      from public.user_quest_objectives
+      where user_id = v_user
+        and pillar = v_pillar
+        and status = 'COMPLETED'
+        and completed_at >= now() - interval '28 days';
+    end if;
+    v_records := greatest(v_records,
+      case when jsonb_typeof(p_profile_data #> array['capabilityEvidence', v_domain]) = 'array'
+        then jsonb_array_length(p_profile_data #> array['capabilityEvidence', v_domain]) else 0 end
+    );
     return least(100, 20 + least(60, v_records * 8));
   end if;
 end;
@@ -79,7 +127,7 @@ create or replace function system_private.player_capability_band(
 )
 returns text
 language plpgsql
-immutable
+stable
 set search_path = ''
 as $function$
 declare
