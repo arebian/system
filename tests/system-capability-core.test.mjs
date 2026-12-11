@@ -49,7 +49,7 @@ test("Physical recovery constrains today's effective capability band", () => {
   const profile = {
     foundationScan: { experience: "EXPERIENCED", activityLevel: "ACTIVE", equipment: "GYM" },
     workoutLog: [{ date: new Date(NOW - 2 * 3600000).toISOString() }],
-    attributes: { RECOVERY: 80 },
+    recoveryStatus: "POOR",
   };
   const result = core.deriveCapabilityProfile(profile, "PHYSICAL", NOW);
   assert.equal(result.baseBand, "ADVANCED");
