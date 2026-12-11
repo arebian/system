@@ -645,6 +645,20 @@ export async function fetchGrowthReviewContext(weekStart) {
   return data || null;
 }
 
+export async function fetchJourneyPhaseContext() {
+  const { data, error } = await supabase.rpc("system_journey_phase_context_v1");
+  if (error) throw error;
+  return data || null;
+}
+
+export async function advanceJourneyPhase(targetPhase) {
+  const { data, error } = await supabase.rpc("system_advance_journey_phase_v1", {
+    p_target_phase: String(targetPhase || "").trim().toUpperCase(),
+  });
+  if (error) throw error;
+  return data || null;
+}
+
 export async function fetchQuestTaskLibrary() {
   const { data, error } = await supabase
     .from("quest_task_library")
