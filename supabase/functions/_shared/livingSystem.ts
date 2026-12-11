@@ -1,5 +1,6 @@
 import { normalizeReviewProof, REVIEW_INSTRUCTIONS, REVIEW_SCHEMA, guardReviewDecision, responseText } from "./questReviewCore.js";
 import { buildWeeklyPlan } from "./weeklyBossCore.js";
+import { GROWTH_MENTOR_INSTRUCTIONS, GROWTH_MENTOR_SCHEMA, normalizeGrowthReflection, guardGrowthMentorFeedback } from "./growthReviewCore.js";
 
 export const LIVING_ACTIONS = new Set(["review_quest", "review_quest_objective", "weekly_boss_status", "prepare_weekly_boss", "accept_weekly_boss", "review_weekly_boss", "complete_weekly_boss", "weekly_boss_checkpoint", "retire_weekly_boss", "growth_review_history", "submit_growth_review"]);
 
@@ -91,54 +92,6 @@ async function reasonAboutProof({ snapshot, proof, apiKey, model, imageUrl, fetc
   } finally { clearTimeout(timeout); }
 }
 
-const GROWTH_MENTOR_INSTRUCTIONS = `You are THE SYSTEM's firm, constructive Warrior Kid-style mentor.
-Review the player's weekly reflection alongside the server-generated activity evidence.
-Be direct, specific and respectful. Challenge avoidance without humiliation, shame or insults.
-Separate self-reported claims from recorded activity. Never invent evidence or imply that a database count proves character, confidence or effort.
-Identify at most three genuine strengths and three actionable gaps.
-Recommend up to three realistic next-week priorities. Difficulty adjustment must be one of REDUCE, MAINTAIN or INCREASE and must be proportionate to the evidence.
-If evidence is limited, say so and avoid strong conclusions.
-Do not award XP, levels, ranks, attributes, cement or achievements. Do not change the player's identity.
-Return only the requested JSON.`;
-
-const GROWTH_MENTOR_SCHEMA = {
-  type: "object",
-  additionalProperties: false,
-  properties: {
-    summary: { type: "string" },
-    strengths: { type: "array", items: { type: "string" } },
-    gaps: { type: "array", items: { type: "string" } },
-    next_week_priorities: {
-      type: "array",
-      items: {
-        type: "object",
-        additionalProperties: false,
-        properties: {
-          title: { type: "string" },
-          action: { type: "string" },
-          reason: { type: "string" },
-          difficulty_adjustment: { type: "string", enum: ["REDUCE", "MAINTAIN", "INCREASE"] },
-        },
-        required: ["title", "action", "reason", "difficulty_adjustment"],
-      },
-    },
-    mentor_message: { type: "string" },
-    evidence_caveats: { type: "array", items: { type: "string" } },
-  },
-  required: ["summary", "strengths", "gaps", "next_week_priorities", "mentor_message", "evidence_caveats"],
-};
-
-function normalizeGrowthReflection(input: any = {}) {
-  const clean = (value: unknown, limit: number) => String(value || "").trim().slice(0, limit);
-  return {
-    accomplishments: clean(input.accomplishments, 1600),
-    avoided: clean(input.avoided, 1200),
-    obstacle: clean(input.obstacle, 1200),
-    improvement: clean(input.improvement, 1200),
-    next_focus: clean(input.next_focus, 1200),
-  };
-}
-
 async function reasonAboutGrowthReview({ reflection, evidence, apiKey, model, fetcher }: any) {
   if (!apiKey) throw new PublicFailure("REVIEW_UNAVAILABLE", 503);
   const controller = new AbortController();
@@ -161,26 +114,11 @@ async function reasonAboutGrowthReview({ reflection, evidence, apiKey, model, fe
     });
     if (!response.ok) throw new PublicFailure("REVIEW_UNAVAILABLE", 503);
     const parsed = JSON.parse(responseText(await response.json()));
-    const cleanList = (value: unknown, max: number) =>
-      (Array.isArray(value) ? value : []).slice(0, max).map((item: unknown) => String(item || "").trim().slice(0, 500)).filter(Boolean);
-    const priorities = (Array.isArray(parsed?.next_week_priorities) ? parsed.next_week_priorities : []).slice(0, 3).map((item: any) => ({
-      title: String(item?.title || "").trim().slice(0, 120),
-      action: String(item?.action || "").trim().slice(0, 500),
-      reason: String(item?.reason || "").trim().slice(0, 400),
-      difficulty_adjustment: ["REDUCE", "MAINTAIN", "INCREASE"].includes(String(item?.difficulty_adjustment || "").toUpperCase())
-        ? String(item.difficulty_adjustment).toUpperCase()
-        : "MAINTAIN",
-    })).filter((item: any) => item.title && item.action);
-    const feedback = {
-      summary: String(parsed?.summary || "").trim().slice(0, 900),
-      strengths: cleanList(parsed?.strengths, 3),
-      gaps: cleanList(parsed?.gaps, 3),
-      next_week_priorities: priorities,
-      mentor_message: String(parsed?.mentor_message || "").trim().slice(0, 1200),
-      evidence_caveats: cleanList(parsed?.evidence_caveats, 5),
-    };
-    if (!feedback.summary || !feedback.mentor_message) throw new PublicFailure("REVIEW_RESPONSE_INVALID", 503);
-    return feedback;
+    try {
+      return guardGrowthMentorFeedback(parsed);
+    } catch {
+      throw new PublicFailure("REVIEW_RESPONSE_INVALID", 503);
+    }
   } catch (error: any) {
     if (error instanceof PublicFailure) throw error;
     logSafeReviewDiagnostic("growth_review_failed", { error_name: String(error?.name || "UNKNOWN_ERROR").slice(0, 80) });
