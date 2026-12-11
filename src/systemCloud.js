@@ -605,7 +605,7 @@ export async function bootstrapAuthoritativeProfile() {
     ) || null;
 
   legacy.backendState = {
-    version: 7,
+    version: 8,
     source:
       "SYSTEM_API",
     activeBoss:
