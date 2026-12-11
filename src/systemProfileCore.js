@@ -254,6 +254,11 @@ export function normalizeProfile(profile) {
         ? profile.capabilityProfiles
         : {},
 
+    recoveryStatus:
+      ["READY", "NORMAL", "LOW", "POOR", "NEEDS_REST"].includes(String(profile?.recoveryStatus || "").toUpperCase())
+        ? String(profile.recoveryStatus).toUpperCase()
+        : "",
+
     archiveFallback:
       profile?.archiveFallback &&
       typeof profile.archiveFallback ===
