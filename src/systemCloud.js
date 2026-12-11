@@ -630,7 +630,7 @@ export async function bootstrapAuthoritativeProfile() {
 export async function fetchQuestTaskLibrary() {
   const { data, error } = await supabase
     .from("quest_task_library")
-    .select("id,code,title,objective,pillar,difficulty,duration_minutes,min_level,xp_reward,proof_type,safety_notes")
+    .select("id,code,title,objective,pillar,difficulty,duration_minutes,min_level,xp_reward,proof_type,safety_notes,metadata")
     .eq("active", true)
     .order("pillar", { ascending: true })
     .order("min_level", { ascending: true });
