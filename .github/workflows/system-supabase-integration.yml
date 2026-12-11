@@ -61,6 +61,23 @@ jobs:
           cat /tmp/system-edge-functions.log
           exit 1
 
+      - name: Wait for local Supabase Auth
+        shell: bash
+        run: |
+          eval "$(supabase status -o env)"
+          ready=false
+          for attempt in $(seq 1 30); do
+            if curl -fsS -H "apikey: $ANON_KEY" "$API_URL/auth/v1/settings" > /dev/null; then
+              ready=true
+              break
+            fi
+            sleep 2
+          done
+          if [ "$ready" != "true" ]; then
+            echo "Supabase Auth did not become ready."
+            exit 1
+          fi
+
       - name: Run authenticated Supabase integration tests
         shell: bash
         run: |
