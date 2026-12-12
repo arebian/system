@@ -23,7 +23,7 @@ Physical capability is initially calibrated from the existing Foundation Scan ex
 | REGULAR | INTERMEDIATE |
 | EXPERIENCED | ADVANCED |
 
-A future capability profile can override this baseline using domain-specific practical assessments. EXPERT requires an explicit capability record; it is not granted by player rank.
+Physical EXPERT is earned only after an experienced, active player completes at least six advanced physical objectives in the previous 90 days. This evidence is recorded by the server at assignment and completion; it is not a client-editable override. EXPERT is never granted by player rank.
 
 Each task can define:
 - capability domain;
