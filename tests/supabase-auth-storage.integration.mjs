@@ -189,6 +189,21 @@ try {
   assert.ok(bootstrapBody.data.capabilityProfiles.DISCIPLINE.readiness_score >= 0,
     "Bootstrap must expose server-derived discipline capability");
 
+  // A temporary recovery check-in must be applied once, not baked into the
+  // persistent capability band and then applied a second time by the client.
+  const recoveryProfile = await admin.from("profiles").update({
+    profile_data: { ...bootstrapBody.data.profile.profile_data, recoveryStatus: "POOR" },
+  }).eq("id", first.id).select("id").single();
+  assert.ifError(recoveryProfile.error);
+  const recoveryContext = await first.client.rpc("system_capability_context_v1");
+  assert.ifError(recoveryContext.error);
+  assert.equal(recoveryContext.data.PHYSICAL.band, "ADVANCED");
+  assert.equal(recoveryContext.data.PHYSICAL.recovery_status, "POOR");
+  const restoredProfile = await admin.from("profiles").update({
+    profile_data: { ...bootstrapBody.data.profile.profile_data, recoveryStatus: null },
+  }).eq("id", first.id).select("id").single();
+  assert.ifError(restoredProfile.error);
+
   const taskLibrary = await first.client.from("quest_task_library")
     .select("id,pillar,code,min_level,metadata").eq("pillar", "PHYSICAL").eq("active", true);
   assert.ifError(taskLibrary.error);
