@@ -276,6 +276,10 @@ try {
   assert.ifError(growthContext.error);
   assert.equal(growthContext.data.week_start, weekStart);
   assert.equal(growthContext.data.week_end, new Date(today.getTime() + 6 * 86400000).toISOString().slice(0, 10));
+  const futureWeekStart = new Date(today.getTime() + 7 * 86400000).toISOString().slice(0, 10);
+  const forgedFutureReviewContext = await first.client.rpc("system_growth_review_context_v1", { p_week_start: futureWeekStart });
+  assert.ok(forgedFutureReviewContext.error, "Players must not create future-dated Growth Reviews to bypass phase requirements");
+  assert.match(String(forgedFutureReviewContext.error.message || forgedFutureReviewContext.error), /GROWTH_REVIEW_CURRENT_WEEK_ONLY/);
 
   const journeyContext = await first.client.rpc("system_journey_phase_context_v1");
   assert.ifError(journeyContext.error);
