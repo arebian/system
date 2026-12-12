@@ -299,6 +299,27 @@ try {
     "Six completed advanced physical objectives must calibrate an experienced E-rank player to EXPERT");
   assert.equal(expertContext.data.PHYSICAL.readiness_score, 100);
 
+  const nonPhysicalEvidence = await admin.from("user_quest_objectives").insert(
+    ["MENTAL", "SOCIAL", "WEALTH", "SPIRITUAL"].flatMap(pillar =>
+      Array.from({ length: 7 }, (_, index) => ({
+        user_id: first.id, user_quest_id: experiencedQuestId, task_id: null,
+        title_snapshot: "INTEGRATION PRACTICAL EVIDENCE",
+        objective_snapshot: "Synthetic server-owned evidence for capability calibration.",
+        pillar, difficulty: "HARD", duration_minutes: 10, xp_reward: 0,
+        proof_type: "NOTE", status: "COMPLETED", completed_at: new Date().toISOString(),
+        metadata: { integration_fixture: true, evidence_index: index },
+      }))
+    )
+  ).select("id");
+  assert.ifError(nonPhysicalEvidence.error);
+  const allDomainExpertContext = await first.client.rpc("system_capability_context_v1");
+  assert.ifError(allDomainExpertContext.error);
+  for (const domain of ["RESILIENCE", "SOCIAL", "INDEPENDENCE", "CHARACTER"]) {
+    assert.equal(allDomainExpertContext.data[domain].band, "EXPERT",
+      domain + " must be able to reach EXPERT from server-recorded practical evidence");
+    assert.equal(allDomainExpertContext.data[domain].readiness_score, 90);
+  }
+
   const expertCandidates = taskLibrary.data.filter(task => {
     const metadata = task.metadata || {};
     const minimum = bandRank[String(metadata.minimum_capability_band || "BEGINNER").toUpperCase()] || 1;
