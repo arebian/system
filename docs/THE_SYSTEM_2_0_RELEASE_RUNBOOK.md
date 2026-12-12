@@ -68,7 +68,7 @@ if [ "$READY" != "true" ]; then
   exit 1
 fi
 
-printf '\\nLocal preview login\\nEmail: %s\\nPassword: %s\\n\\n' "$PREVIEW_EMAIL" "$PREVIEW_PASSWORD"
+printf '\nLocal preview login\nEmail: %s\nPassword: %s\n\n' "$PREVIEW_EMAIL" "$PREVIEW_PASSWORD"
 npm run dev
 ```
 
