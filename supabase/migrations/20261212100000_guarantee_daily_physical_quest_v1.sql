@@ -28,6 +28,28 @@ begin
     raise exception 'PROFILE_NOT_READY';
   end if;
 
+  -- Generation is idempotent per player/date. Bootstrap may already have
+  -- created today's three parent quests before the quest board requests them.
+  select count(*)::integer,
+         coalesce(jsonb_agg(to_jsonb(uq.id) order by
+           case when upper(uq.category) = 'PHYSICAL' then 0 else 1 end,
+           uq.created_at), '[]'::jsonb)
+  into v_count, v_ids
+  from public.user_quests uq
+  where uq.user_id = v_user
+    and uq.assigned_for = p_for_date
+    and uq.source = 'SYSTEM'
+    and uq.metadata->>'generated_by' = 'SYSTEM';
+
+  if v_count >= 3 then
+    return jsonb_build_object(
+      'assigned', v_count,
+      'quest_ids', v_ids,
+      'date', p_for_date,
+      'already_generated', true
+    );
+  end if;
+
   for v_q in
     select q.*
     from public.quest_library q
@@ -54,7 +76,7 @@ begin
         then 0 else 1
       end,
       md5(v_user::text || p_for_date::text || q.id::text)
-    limit 3
+    limit (3 - v_count)
   loop
     insert into public.user_quests(
       user_id, quest_id, assigned_for, quest_type, title_snapshot,
