@@ -69,7 +69,7 @@ function inferredReadiness(profile = {}, domain, now) {
   }
 
   const records = Array.isArray(profile.capabilityEvidence?.[domain]) ? profile.capabilityEvidence[domain].length : 0;
-  return { score: clamp(20 + Math.min(60, records * 8)), source: records ? "PRACTICAL_EVIDENCE" : "SAFE_DEFAULT", confidence: records ? "INFERRED" : "LOW" };
+  return { score: clamp(20 + Math.min(80, records * 10)), source: records ? "PRACTICAL_EVIDENCE" : "SAFE_DEFAULT", confidence: records ? "INFERRED" : "LOW" };
 }
 
 function scoreToBand(score) {
