@@ -125,3 +125,19 @@ test("server-calibrated physical EXPERT capability remains independent of E-rank
   assert.equal(core.deriveCapabilityProfile(profile, "PHYSICAL", NOW).band, "EXPERT");
   assert.equal(core.isTaskCompatibleWithCapability(expertTask, profile, NOW), true);
 });
+
+
+test("seven-pillar practical evidence can reach EXPERT without player-rank shortcuts", () => {
+  const profile = {
+    level: 1,
+    capabilityEvidence: {
+      RESILIENCE: Array.from({ length: 7 }, (_, index) => ({ id: index + 1 })),
+      SOCIAL: Array.from({ length: 7 }, (_, index) => ({ id: index + 1 })),
+      INDEPENDENCE: Array.from({ length: 7 }, (_, index) => ({ id: index + 1 })),
+      CHARACTER: Array.from({ length: 7 }, (_, index) => ({ id: index + 1 })),
+    },
+  };
+  for (const domain of ["RESILIENCE", "SOCIAL", "INDEPENDENCE", "CHARACTER"]) {
+    assert.equal(core.deriveCapabilityProfile(profile, domain, NOW).band, "EXPERT", domain + " should reach EXPERT from sufficient practical evidence");
+  }
+});
