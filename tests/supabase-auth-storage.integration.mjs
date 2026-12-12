@@ -342,7 +342,7 @@ try {
 
   const eligibleJourney = await first.client.rpc("system_journey_phase_context_v1");
   assert.ifError(eligibleJourney.error);
-  assert.equal(eligibleJourney.data.eligible, true, "The full evidence fixture should qualify for DEVELOP");
+  assert.equal(eligibleJourney.data.eligible, true, `The full evidence fixture should qualify for DEVELOP: ${JSON.stringify(eligibleJourney.data)}`);
   const advancedJourney = await first.client.rpc("system_advance_journey_phase_v1", { p_target_phase: "DEVELOP" });
   assert.ifError(advancedJourney.error);
   assert.equal(advancedJourney.data.current_phase, "DEVELOP");
