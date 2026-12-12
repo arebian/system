@@ -40,6 +40,7 @@ Do not run these steps until the owner explicitly approves merging and productio
    - `20261211190000_player_capability_adaptation_v1.sql`
    - `20261211193000_proof_of_growth_reviews_v1.sql`
    - `20261211200000_system_journey_phases_v1.sql`
+   - `20261212100000_guarantee_daily_physical_quest_v1.sql`
 3. Deploy the updated `system-api` Edge Function.
 4. Deploy the frontend through the repository's existing hosting pipeline.
 5. Verify:
