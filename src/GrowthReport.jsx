@@ -46,6 +46,7 @@ function FeedbackList({ title, items, empty }) {
 export default function GrowthReport() {
   const weekStart = useMemo(() => localMondayKey(), []);
   const [context, setContext] = useState(null);
+  const [activeWeekStart, setActiveWeekStart] = useState(weekStart);
   const [phaseContext, setPhaseContext] = useState(null);
   const [phaseBusy, setPhaseBusy] = useState(false);
   const [phaseMessage, setPhaseMessage] = useState("");
@@ -67,15 +68,17 @@ export default function GrowthReport() {
     setMessage("");
     try {
       const [evidence, rows, phase] = await Promise.all([
-        fetchGrowthReviewContext(weekStart),
+        fetchGrowthReviewContext(),
         fetchGrowthReviewHistory(),
         fetchJourneyPhaseContext(),
       ]);
       const saved = Array.isArray(rows) ? rows : [];
+      const serverWeekStart = evidence?.week_start || weekStart;
+      setActiveWeekStart(serverWeekStart);
       setContext(evidence);
       setPhaseContext(phase);
       setHistory(saved);
-      setReview(saved.find(item => item.week_start === weekStart) || null);
+      setReview(saved.find(item => item.week_start === serverWeekStart) || null);
     } catch (error) {
       setMessage(error?.message || "GROWTH_REPORT_UNAVAILABLE");
     } finally {
@@ -119,7 +122,7 @@ export default function GrowthReport() {
     setBusy(true);
     setMessage("");
     try {
-      const saved = await submitGrowthReviewOnBackend({ weekStart, reflection });
+      const saved = await submitGrowthReviewOnBackend({ weekStart: activeWeekStart, reflection });
       setReview(saved || null);
       setHistory(current => [saved, ...current.filter(item => item.week_start !== weekStart)]);
       setMessage("Weekly review saved. Read the mentor assessment and choose your next actions.");
@@ -143,7 +146,7 @@ export default function GrowthReport() {
         </div>
         <div className="growth-report-week">
           <span>REVIEW PERIOD</span>
-          <strong>{formatDate(evidence.week_start || weekStart)}</strong>
+          <strong>{formatDate(evidence.week_start || activeWeekStart)}</strong>
           <small>TO {formatDate(evidence.week_end)}</small>
         </div>
       </header>
@@ -316,7 +319,7 @@ export default function GrowthReport() {
             <section className="growth-history-panel">
               <div className="growth-panel-heading"><div><small>04 // LONG-TERM RECORD</small><h3>PREVIOUS REVIEWS</h3></div></div>
               <div className="growth-history-list">
-                {history.filter(item => item.week_start !== weekStart).slice(0, 6).map(item => (
+                {history.filter(item => item.week_start !== activeWeekStart).slice(0, 6).map(item => (
                   <article key={item.id}>
                     <span>{formatDate(item.week_start)}</span>
                     <strong>{item.mentor_feedback?.summary || "Weekly review saved"}</strong>
