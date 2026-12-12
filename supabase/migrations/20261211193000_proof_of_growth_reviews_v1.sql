@@ -46,11 +46,13 @@ set search_path = ''
 as $function$
 declare
   v_user uuid := auth.uid();
-  v_week_start date := coalesce(p_week_start, date_trunc('week', now())::date);
+  v_week_start date := p_week_start;
   v_week_end date;
   v_start timestamptz;
   v_end timestamptz;
   v_timezone text := 'UTC';
+  v_today date;
+  v_current_week_start date;
   v_result jsonb;
 begin
   if v_user is null then raise exception 'AUTH_REQUIRED'; end if;
@@ -64,6 +66,12 @@ begin
   where pr.user_id = v_user
     and exists (select 1 from pg_timezone_names tz where tz.name = pr.timezone);
   v_timezone := coalesce(nullif(v_timezone, ''), 'UTC');
+  v_today := (now() at time zone v_timezone)::date;
+  v_current_week_start := date_trunc('week', v_today::timestamp)::date;
+  v_week_start := coalesce(v_week_start, v_current_week_start);
+  if v_week_start <> v_current_week_start then
+    raise exception 'GROWTH_REVIEW_CURRENT_WEEK_ONLY';
+  end if;
   v_start := v_week_start::timestamp at time zone v_timezone;
   v_end := (v_week_end + 1)::timestamp at time zone v_timezone;
 
