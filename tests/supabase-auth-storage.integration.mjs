@@ -230,10 +230,16 @@ try {
   const advancedTaskIds = advancedCandidates.slice(0, 3).map(task => task.id);
 
   const generateDailyQuests = async player => {
+    const forDate = new Date().toISOString().slice(0, 10);
     const generated = await player.client.functions.invoke("system-api", {
-      body: { action: "generate_daily_quests", payload: {} },
+      body: { action: "generate_daily_quests", payload: { for_date: forDate } },
     });
     assert.ifError(generated.error);
+    assert.equal(generated.data.data.assigned, 3, "Daily generation must assign exactly three parent quests");
+    const parentCount = await player.client.from("user_quests").select("id", { count: "exact", head: true })
+      .eq("user_id", player.id).eq("assigned_for", forDate).in("status", ["ASSIGNED", "ACCEPTED"]);
+    assert.ifError(parentCount.error);
+    assert.equal(parentCount.count, 3, "Exactly three daily parent quests must be stored for the player");
     const quest = await player.client.from("user_quests").select("id,category,status")
       .eq("user_id", player.id).eq("category", "PHYSICAL")
       .in("status", ["ASSIGNED", "ACCEPTED"])
