@@ -1,0 +1,96 @@
+name: THE SYSTEM Supabase integration
+
+on:
+  pull_request:
+    branches:
+      - design/system-navigation-and-pillars
+
+permissions:
+  contents: read
+
+concurrency:
+  group: system-supabase-integration-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  supabase-integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Set up Supabase CLI
+        id: supabase_cli
+        uses: supabase/setup-cli@v1
+        with:
+          version: 3.6.0
+
+      - name: Start local Supabase and apply all migrations
+        run: supabase start
+
+      - name: Start local Edge Functions
+        shell: bash
+        run: |
+          cat > supabase/.env.integration <<'EOF'
+          OPENAI_API_KEY=integration-test-placeholder
+          OPENAI_MODEL=gpt-5.6-terra
+          EOF
+          supabase functions serve --env-file supabase/.env.integration > /tmp/system-edge-functions.log 2>&1 &
+          echo $! > /tmp/system-edge-functions.pid
+          for attempt in $(seq 1 30); do
+            code="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 2 -X POST http://127.0.0.1:54321/functions/v1/system-api || true)"
+            if [ "$code" != "000" ]; then
+              exit 0
+            fi
+            if ! kill -0 "$(cat /tmp/system-edge-functions.pid)" 2>/dev/null; then
+              cat /tmp/system-edge-functions.log
+              exit 1
+            fi
+            sleep 2
+          done
+          cat /tmp/system-edge-functions.log
+          exit 1
+
+      - name: Wait for local Supabase Auth
+        shell: bash
+        run: |
+          eval "$(supabase status -o env)"
+          ready=false
+          for attempt in $(seq 1 30); do
+            if curl -fsS -H "apikey: $ANON_KEY" "$API_URL/auth/v1/settings" > /dev/null; then
+              ready=true
+              break
+            fi
+            sleep 2
+          done
+          if [ "$ready" != "true" ]; then
+            echo "Supabase Auth did not become ready."
+            exit 1
+          fi
+
+      - name: Run authenticated Supabase integration tests
+        shell: bash
+        run: |
+          eval "$(supabase status -o env)"
+          export SUPABASE_URL="$API_URL"
+          export SUPABASE_ANON_KEY="$ANON_KEY"
+          export SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY"
+          npm run test:supabase:integration
+
+      - name: Show Edge Function logs on failure
+        if: failure()
+        run: cat /tmp/system-edge-functions.log || true
+
+      - name: Stop local Supabase
+        if: always() && steps.supabase_cli.outcome == 'success'
+        run: supabase stop --no-backup

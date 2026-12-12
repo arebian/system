@@ -356,6 +356,16 @@ export async function bootstrapAuthoritativeProfile() {
       : {}),
   };
 
+  // Server-derived capability context is the same evidence and calibration
+  // used by the assignment RPC. Merge it over the cached profile so client
+  // recommendations and server validation stay aligned.
+  legacy.capabilityProfiles = {
+    ...(base.capabilityProfiles && typeof base.capabilityProfiles === "object" && !Array.isArray(base.capabilityProfiles)
+      ? base.capabilityProfiles : {}),
+    ...(state?.capabilityProfiles && typeof state.capabilityProfiles === "object" && !Array.isArray(state.capabilityProfiles)
+      ? state.capabilityProfiles : {}),
+  };
+
   // Store additional authoritative state without changing
   // any existing UI contracts yet. Future phases can consume it.
 
@@ -595,7 +605,7 @@ export async function bootstrapAuthoritativeProfile() {
     ) || null;
 
   legacy.backendState = {
-    version: 7,
+    version: 8,
     source:
       "SYSTEM_API",
     activeBoss:
@@ -627,10 +637,32 @@ export async function bootstrapAuthoritativeProfile() {
   return legacy;
 }
 
+export async function fetchGrowthReviewContext(weekStart) {
+  const { data, error } = await supabase.rpc("system_growth_review_context_v1", {
+    p_week_start: weekStart,
+  });
+  if (error) throw error;
+  return data || null;
+}
+
+export async function fetchJourneyPhaseContext() {
+  const { data, error } = await supabase.rpc("system_journey_phase_context_v1");
+  if (error) throw error;
+  return data || null;
+}
+
+export async function advanceJourneyPhase(targetPhase) {
+  const { data, error } = await supabase.rpc("system_advance_journey_phase_v1", {
+    p_target_phase: String(targetPhase || "").trim().toUpperCase(),
+  });
+  if (error) throw error;
+  return data || null;
+}
+
 export async function fetchQuestTaskLibrary() {
   const { data, error } = await supabase
     .from("quest_task_library")
-    .select("id,code,title,objective,pillar,difficulty,duration_minutes,min_level,xp_reward,proof_type,safety_notes")
+    .select("id,code,title,objective,pillar,difficulty,duration_minutes,min_level,xp_reward,proof_type,safety_notes,metadata")
     .eq("active", true)
     .order("pillar", { ascending: true })
     .order("min_level", { ascending: true });
@@ -673,7 +705,7 @@ export async function fetchPillarCement(pillar) {
 export async function fetchQuestObjectives(userQuestId) {
   const { data, error } = await supabase
     .from("user_quest_objectives")
-    .select("id,user_quest_id,task_id,title_snapshot,objective_snapshot,pillar,difficulty,duration_minutes,xp_reward,proof_type,status,recommendation_reason")
+    .select("id,user_quest_id,task_id,title_snapshot,objective_snapshot,pillar,difficulty,duration_minutes,xp_reward,proof_type,status,recommendation_reason,metadata")
     .eq("user_quest_id", userQuestId)
     .order("created_at", { ascending: true });
   if (error) throw error;
