@@ -4,17 +4,29 @@ This runbook is for the controlled release of the implementation in PR #10. The 
 
 ## Local development
 
-From the existing repository clone:
+Use the local Supabase stack so the preview cannot accidentally connect to the live project. From the existing repository clone:
 
 ```bash
 git fetch origin
 git checkout system-v2/real-world-adaptive-growth
 git pull --ff-only
 npm ci
+supabase start
+supabase migration up --local
+eval "$(supabase status -o env)"
+export VITE_SUPABASE_URL="$API_URL"
+export VITE_SUPABASE_PUBLISHABLE_KEY="$ANON_KEY"
+cat > supabase/.env.local <<EOF
+OPENAI_API_KEY=${OPENAI_API_KEY:-integration-test-placeholder}
+OPENAI_MODEL=${OPENAI_MODEL:-gpt-5.6-terra}
+EOF
+supabase functions serve --env-file supabase/.env.local > /tmp/the-system-edge-functions.log 2>&1 &
+EDGE_PID=$!
+trap 'kill "$EDGE_PID" 2>/dev/null || true' EXIT
 npm run dev
 ```
 
-Vite is locked to **http://localhost:5175** and will fail rather than silently switching ports.
+Vite is locked to **http://localhost:5175** and will fail rather than silently switching ports. The preview uses a local database and local test account; it does not read or modify live player data. The AI Mentor needs a valid `OPENAI_API_KEY`; without one, the rest of the app can be inspected but AI review requests will not complete.
 
 ## Verification
 
