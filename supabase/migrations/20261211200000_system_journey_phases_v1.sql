@@ -128,7 +128,8 @@ begin
   into v_growth_reviews
   from public.player_growth_reviews
   where user_id = v_user
-    and week_start >= v_window_start;
+    and week_start >= v_window_start
+    and week_start <= v_today;
 
   -- Temporary recovery constraints affect today's training prescription, not
   -- long-term journey eligibility. Evaluate persistent capability without them.
