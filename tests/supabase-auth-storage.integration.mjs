@@ -274,6 +274,58 @@ try {
   assert.ok(experiencedProposal.data.data.objectives.every(item => item.metadata?.capability_band_at_assignment === "ADVANCED"),
     "An experienced E-rank player must receive advanced objectives, not beginner objectives");
 
+  // Physical EXPERT is earned from repeated completed advanced work, not rank
+  // or a client-supplied band. Verify the server recalibrates and then accepts
+  // expert-only work for the same level-1 player.
+  const advancedObjectiveIds = experiencedProposal.data.data.objectives.map(item => item.id);
+  const completeAdvancedEvidence = await admin.from("user_quest_objectives").update({
+    status: "COMPLETED", completed_at: new Date().toISOString(),
+  }).eq("user_id", first.id).in("id", advancedObjectiveIds).select("id");
+  assert.ifError(completeAdvancedEvidence.error);
+  const extraAdvancedEvidence = await admin.from("user_quest_objectives").insert(
+    Array.from({ length: 3 }, (_, index) => ({
+      user_id: first.id, user_quest_id: experiencedQuestId, task_id: null,
+      title_snapshot: "INTEGRATION ADVANCED PHYSICAL EVIDENCE",
+      objective_snapshot: "Synthetic server-owned advanced physical evidence.",
+      pillar: "PHYSICAL", difficulty: "HARD", duration_minutes: 10, xp_reward: 0,
+      proof_type: "METRIC", status: "COMPLETED", completed_at: new Date().toISOString(),
+      metadata: { integration_fixture: true, capability_band_at_assignment: "ADVANCED", evidence_index: index },
+    }))
+  ).select("id");
+  assert.ifError(extraAdvancedEvidence.error);
+  const expertContext = await first.client.rpc("system_capability_context_v1");
+  assert.ifError(expertContext.error);
+  assert.equal(expertContext.data.PHYSICAL.band, "EXPERT",
+    "Six completed advanced physical objectives must calibrate an experienced E-rank player to EXPERT");
+  assert.equal(expertContext.data.PHYSICAL.readiness_score, 100);
+
+  const expertCandidates = taskLibrary.data.filter(task => {
+    const metadata = task.metadata || {};
+    const minimum = bandRank[String(metadata.minimum_capability_band || "BEGINNER").toUpperCase()] || 1;
+    const maximum = bandRank[String(metadata.maximum_capability_band || "EXPERT").toUpperCase()] || 5;
+    const readiness = Number(metadata.minimum_readiness_score || 0);
+    const equipment = Array.isArray(metadata.equipment_required) ? metadata.equipment_required : [];
+    return Number(task.min_level || 1) <= 1 && minimum <= 5 && maximum >= 5
+      && readiness <= 100 && (!equipment.length || equipment.includes("BODYWEIGHT"));
+  });
+  assert.ok(expertCandidates.length >= 3, "An expert E-rank player must have at least three compatible physical tasks");
+  const expertParent = await admin.from("user_quests").insert({
+    user_id: first.id, quest_id: null, assigned_for: new Date().toISOString().slice(0, 10),
+    quest_type: "DAILY", title_snapshot: "INTEGRATION EXPERT PHYSICAL QUEST",
+    objective_snapshot: "Synthetic parent for expert capability validation.",
+    category: "PHYSICAL", xp_reward: 0, status: "ASSIGNED", metadata: { integration_fixture: true },
+  }).select("id").single();
+  assert.ifError(expertParent.error);
+  const expertProposal = await first.client.functions.invoke("system-api", {
+    body: { action: "propose_quest_objectives", payload: {
+      user_quest_id: expertParent.data.id, task_ids: expertCandidates.slice(0, 3).map(task => task.id),
+    } },
+  });
+  assert.ifError(expertProposal.error);
+  assert.equal(expertProposal.data.data.status, "PROPOSED");
+  assert.ok(expertProposal.data.data.objectives.every(item => item.metadata?.capability_band_at_assignment === "EXPERT"),
+    "The server must assign expert work to an evidence-qualified E-rank player");
+
   const beginnerQuestId = await generateDailyQuests(second);
   const beginnerProposal = await second.client.functions.invoke("system-api", {
     body: { action: "propose_quest_objectives", payload: { user_quest_id: beginnerQuestId, task_ids: advancedTaskIds } },
