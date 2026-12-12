@@ -178,8 +178,8 @@ try {
   assert.equal(bootstrapBody.data.capabilityProfiles.PHYSICAL.readiness_score, 83,
     "Bootstrap must return the same Foundation Scan readiness used by server assignment");
   assert.equal(bootstrapBody.data.capabilityProfiles.PHYSICAL.equipment, "BODYWEIGHT");
-  assert.equal(bootstrapBody.data.capabilityProfiles.PHYSICAL.band, null,
-    "Capability bands must be inferred from server evidence, not profile payload overrides");
+  assert.equal(bootstrapBody.data.capabilityProfiles.PHYSICAL.band, "ADVANCED",
+    "Bootstrap must return the authoritative server-derived capability band");
   assert.equal(bootstrapBody.data.capabilityProfiles.DISCIPLINE.readiness_score, 0,
     "Newly assigned but incomplete server quests must not be mistaken for completed discipline evidence or overridden by fake client completion rates");
   assert.equal(bootstrapBody.data.capabilityProfiles.LEARNING.readiness_score, 25,
