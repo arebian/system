@@ -5,7 +5,7 @@ create or replace function public.system_generate_daily_quests(p_for_date date d
 returns jsonb
 language plpgsql
 security definer
-set search_path = public
+set search_path = ''
 as $function$
 declare
   v_user uuid := auth.uid();
@@ -54,7 +54,7 @@ begin
         then 0 else 1
       end,
       md5(v_user::text || p_for_date::text || q.id::text)
-    limit 4
+    limit 3
   loop
     insert into public.user_quests(
       user_id, quest_id, assigned_for, quest_type, title_snapshot,
