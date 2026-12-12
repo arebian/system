@@ -56,11 +56,7 @@ declare
   v_result jsonb;
 begin
   if v_user is null then raise exception 'AUTH_REQUIRED'; end if;
-  if date_trunc('week', v_week_start::timestamp)::date <> v_week_start then
-    raise exception 'GROWTH_WEEK_MUST_START_ON_MONDAY';
-  end if;
 
-  v_week_end := v_week_start + 6;
   select pr.timezone into v_timezone
   from public.player_routines pr
   where pr.user_id = v_user
@@ -69,9 +65,13 @@ begin
   v_today := (now() at time zone v_timezone)::date;
   v_current_week_start := date_trunc('week', v_today::timestamp)::date;
   v_week_start := coalesce(v_week_start, v_current_week_start);
+  if date_trunc('week', v_week_start::timestamp)::date <> v_week_start then
+    raise exception 'GROWTH_WEEK_MUST_START_ON_MONDAY';
+  end if;
   if v_week_start <> v_current_week_start then
     raise exception 'GROWTH_REVIEW_CURRENT_WEEK_ONLY';
   end if;
+  v_week_end := v_week_start + 6;
   v_start := v_week_start::timestamp at time zone v_timezone;
   v_end := (v_week_end + 1)::timestamp at time zone v_timezone;
 
