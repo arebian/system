@@ -283,6 +283,14 @@ try {
 
   // Seed synthetic, server-owned evidence to exercise the successful transition
   // path. These rows belong only to this temporary integration-test user.
+  // Earlier quest-generation checks intentionally leave open daily quests. Move those
+  // temporary rows outside the 28-day evidence window so this phase-threshold fixture
+  // measures only the completed evidence created below, not unrelated test setup.
+  const isolatedQuestWindow = await admin.from("user_quests").update({
+    assigned_for: new Date(Date.now() - 60 * 86400000).toISOString().slice(0, 10),
+  }).eq("user_id", first.id).select("id");
+  assert.ifError(isolatedQuestWindow.error);
+
   const phaseQuestFixtures = Array.from({ length: 8 }, (_, index) => ({
     user_id: first.id,
     quest_id: null,
