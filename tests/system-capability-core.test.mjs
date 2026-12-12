@@ -110,3 +110,18 @@ test("invalid stored capability overrides fall back to evidence instead of forci
   };
   assert.equal(core.deriveCapabilityProfile(profile, "DISCIPLINE", NOW).band, "ADVANCED");
 });
+
+
+test("server-calibrated physical EXPERT capability remains independent of E-rank", () => {
+  const profile = {
+    level: 1,
+    foundationScan: { experience: "EXPERIENCED", activityLevel: "VERY_ACTIVE", equipment: "GYM" },
+    capabilityProfiles: { PHYSICAL: { band: "EXPERT", readiness_score: 100, source: "SERVER_ACTIVITY" } },
+  };
+  const expertTask = {
+    id: "expert", pillar: "PHYSICAL", difficulty: "ELITE", min_level: 1, proof_type: "METRIC",
+    metadata: { capability_domain: "PHYSICAL", minimum_capability_band: "EXPERT", maximum_capability_band: "EXPERT", minimum_readiness_score: 85, equipment_required: ["GYM"] },
+  };
+  assert.equal(core.deriveCapabilityProfile(profile, "PHYSICAL", NOW).band, "EXPERT");
+  assert.equal(core.isTaskCompatibleWithCapability(expertTask, profile, NOW), true);
+});
