@@ -475,8 +475,12 @@ begin
   if not found then raise exception 'PROFILE_NOT_READY'; end if;
 
   foreach v_domain in array array['PHYSICAL','DISCIPLINE','LEARNING','RESILIENCE','SOCIAL','INDEPENDENCE','CHARACTER'] loop
-    -- Return the same server-derived band used by assignment validation.
-    v_band := system_private.player_capability_band(v_profile_data, v_domain);
+    -- Return the persistent base band. The client applies today's recovery
+    -- constraint once for recommendations; assignment applies it once server-side.
+    v_band := system_private.player_capability_band(
+      v_profile_data - 'recoveryStatus' #- array['capabilityProfiles', v_domain, 'recovery_status'],
+      v_domain
+    );
 
     v_score := system_private.player_capability_readiness(v_profile_data, v_domain);
     v_recovery := upper(coalesce(
