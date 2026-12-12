@@ -16,17 +16,63 @@ supabase migration up --local
 eval "$(supabase status -o env)"
 export VITE_SUPABASE_URL="$API_URL"
 export VITE_SUPABASE_PUBLISHABLE_KEY="$ANON_KEY"
+
+# Create a disposable, confirmed player in LOCAL Supabase only.
+PREVIEW_EMAIL="system-preview-$(date +%s)@example.test"
+PREVIEW_PASSWORD="$(openssl rand -hex 16)Aa9!"
+curl -fsS "$API_URL/auth/v1/admin/users" \
+  -H "apikey: $SERVICE_ROLE_KEY" \
+  -H "Authorization: Bearer $SERVICE_ROLE_KEY" \
+  -H "Content-Type: application/json" \
+  -d "{\"email\":\"$PREVIEW_EMAIL\",\"password\":\"$PREVIEW_PASSWORD\",\"email_confirm\":true}" \
+  >/dev/null
+
+# Add only local Edge Function secrets. The placeholder keeps non-AI features
+# available without pretending that AI Mentor is connected.
 cat > supabase/.env.local <<EOF
-OPENAI_API_KEY=${OPENAI_API_KEY:-integration-test-placeholder}
+OPENAI_API_KEY=${OPENAI_API_KEY:-}
 OPENAI_MODEL=${OPENAI_MODEL:-gpt-5.6-terra}
 EOF
-supabase functions serve --env-file supabase/.env.local > /tmp/the-system-edge-functions.log 2>&1 &
+
+supabase functions serve --env-file supabase/.env.local \
+  > /tmp/the-system-edge-functions.log 2>&1 &
 EDGE_PID=$!
 trap 'kill "$EDGE_PID" 2>/dev/null || true' EXIT
+
+# Sign in the disposable player and wait for an authenticated health check.
+AUTH_JSON="$(curl -fsS "$API_URL/auth/v1/token?grant_type=password" \
+  -H "apikey: $ANON_KEY" -H "Content-Type: application/json" \
+  -d "{\"email\":\"$PREVIEW_EMAIL\",\"password\":\"$PREVIEW_PASSWORD\"}")"
+ACCESS_TOKEN="$(printf '%s' "$AUTH_JSON" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>process.stdout.write(JSON.parse(s).access_token||""))')"
+
+READY=false
+for attempt in $(seq 1 30); do
+  if curl -fsS "$API_URL/functions/v1/system-api" \
+    -H "apikey: $ANON_KEY" \
+    -H "Authorization: Bearer $ACCESS_TOKEN" \
+    -H "Content-Type: application/json" \
+    -d '{"action":"health"}' \
+    | grep -q '"status":"ONLINE"'; then
+    READY=true
+    break
+  fi
+  if ! kill -0 "$EDGE_PID" 2>/dev/null; then
+    cat /tmp/the-system-edge-functions.log
+    exit 1
+  fi
+  sleep 2
+done
+
+if [ "$READY" != "true" ]; then
+  cat /tmp/the-system-edge-functions.log
+  exit 1
+fi
+
+printf '\\nLocal preview login\\nEmail: %s\\nPassword: %s\\n\\n' "$PREVIEW_EMAIL" "$PREVIEW_PASSWORD"
 npm run dev
 ```
 
-Vite is locked to **http://localhost:5175** and will fail rather than silently switching ports. The preview uses a local database and local test account; it does not read or modify live player data. The AI Mentor needs a valid `OPENAI_API_KEY`; without one, the rest of the app can be inspected but AI review requests will not complete.
+Vite is locked to **http://localhost:5175** and will fail rather than silently switching ports. The script creates a disposable confirmed account in the local Supabase stack and prints its credentials for the sign-in screen. It does not use live player data or production credentials. The AI Mentor needs a valid `OPENAI_API_KEY`; without one, the rest of the app can be inspected but AI review requests will not complete.
 
 ## Verification
 
