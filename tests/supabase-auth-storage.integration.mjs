@@ -180,8 +180,8 @@ try {
   assert.equal(bootstrapBody.data.capabilityProfiles.PHYSICAL.equipment, "BODYWEIGHT");
   assert.equal(bootstrapBody.data.capabilityProfiles.PHYSICAL.band, null,
     "Capability bands must be inferred from server evidence, not profile payload overrides");
-  assert.equal(bootstrapBody.data.capabilityProfiles.DISCIPLINE.readiness_score, 23,
-    "Fake client completion rates must not inflate discipline readiness");
+  assert.equal(bootstrapBody.data.capabilityProfiles.DISCIPLINE.readiness_score, 0,
+    "Newly assigned but incomplete server quests must not be mistaken for completed discipline evidence or overridden by fake client completion rates");
   assert.equal(bootstrapBody.data.capabilityProfiles.LEARNING.readiness_score, 25,
     "Fake client skill logs must not inflate learning readiness");
   assert.equal(bootstrapBody.data.capabilityProfiles.RESILIENCE.readiness_score, 20,
