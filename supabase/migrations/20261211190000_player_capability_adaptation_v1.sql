@@ -22,6 +22,7 @@ declare
   v_streak numeric;
   v_records integer := 0;
   v_mastered integer := 0;
+  v_advanced_physical_records integer := 0;
   v_assigned integer := 0;
   v_completed integer := 0;
   v_pillar text;
@@ -31,6 +32,15 @@ begin
   if v_domain = 'PHYSICAL' then
     v_experience := upper(coalesce(p_profile_data #>> '{foundationScan,experience}', 'NEW'));
     v_activity := upper(coalesce(p_profile_data #>> '{foundationScan,activityLevel}', 'LOW'));
+    if v_user is not null then
+      select count(*)::integer into v_advanced_physical_records
+      from public.user_quest_objectives
+      where user_id = v_user
+        and pillar = 'PHYSICAL'
+        and status = 'COMPLETED'
+        and completed_at >= now() - interval '90 days'
+        and upper(coalesce(metadata->>'capability_band_at_assignment','')) in ('ADVANCED','EXPERT');
+    end if;
     return least(100,
       (case v_experience
         when 'NEW' then 20
@@ -44,7 +54,7 @@ begin
         when 'ACTIVE' then 5
         when 'VERY_ACTIVE' then 7
         else 0
-      end)
+      end) + least(17, v_advanced_physical_records * 3)
     );
   elsif v_domain = 'DISCIPLINE' then
     if v_user is not null then
@@ -113,8 +123,10 @@ declare
   v_domain text := upper(coalesce(p_domain, ''));
   v_band text;
   v_experience text;
+  v_activity text;
   v_recovery text;
   v_score integer;
+  v_advanced_physical_records integer := 0;
 begin
   -- Capability bands are inferred server-side; client-supplied overrides are ignored.
   v_band := null;
@@ -122,11 +134,24 @@ begin
   if coalesce(v_band, '') not in ('BEGINNER','NOVICE','INTERMEDIATE','ADVANCED','EXPERT') then
     if v_domain = 'PHYSICAL' then
       v_experience := upper(coalesce(p_profile_data #>> '{foundationScan,experience}', 'NEW'));
-      v_band := case v_experience
-        when 'NEW' then 'BEGINNER'
-        when 'RETURNING' then 'NOVICE'
-        when 'REGULAR' then 'INTERMEDIATE'
-        when 'EXPERIENCED' then 'ADVANCED'
+      v_activity := upper(coalesce(p_profile_data #>> '{foundationScan,activityLevel}', 'LOW'));
+      if auth.uid() is not null then
+        select count(*)::integer into v_advanced_physical_records
+        from public.user_quest_objectives
+        where user_id = auth.uid()
+          and pillar = 'PHYSICAL'
+          and status = 'COMPLETED'
+          and completed_at >= now() - interval '90 days'
+          and upper(coalesce(metadata->>'capability_band_at_assignment','')) in ('ADVANCED','EXPERT');
+      end if;
+      v_band := case
+        when v_experience = 'EXPERIENCED'
+          and v_activity in ('ACTIVE','VERY_ACTIVE')
+          and v_advanced_physical_records >= 6 then 'EXPERT'
+        when v_experience = 'NEW' then 'BEGINNER'
+        when v_experience = 'RETURNING' then 'NOVICE'
+        when v_experience = 'REGULAR' then 'INTERMEDIATE'
+        when v_experience = 'EXPERIENCED' then 'ADVANCED'
         else 'BEGINNER'
       end;
     else
@@ -450,8 +475,8 @@ begin
   if not found then raise exception 'PROFILE_NOT_READY'; end if;
 
   foreach v_domain in array array['PHYSICAL','DISCIPLINE','LEARNING','RESILIENCE','SOCIAL','INDEPENDENCE','CHARACTER'] loop
-    -- The client receives readiness and source data, never a writable band override.
-    v_band := null;
+    -- Return the same server-derived band used by assignment validation.
+    v_band := system_private.player_capability_band(v_profile_data, v_domain);
 
     v_score := system_private.player_capability_readiness(v_profile_data, v_domain);
     v_recovery := upper(coalesce(
@@ -833,7 +858,7 @@ security definer
 set search_path = ''
 as $function$
 begin
-  if coalesce(auth.role(), '') <> 'service_role' then
+  if coalesce(auth.jwt()->>'role', '') <> 'service_role' then
     new.profile_data := coalesce(new.profile_data, '{}'::jsonb)
       - array[
         'capabilityProfiles',
