@@ -105,7 +105,7 @@ begin
         and status = 'COMPLETED'
         and completed_at >= now() - interval '28 days';
     end if;
-    return least(100, 20 + least(60, v_records * 8));
+    return least(100, 20 + least(80, v_records * 10));
   end if;
 end;
 $function$;
